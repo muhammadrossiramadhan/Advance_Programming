@@ -34,11 +34,11 @@ public final class DataRuasJalan {
             throw new DataTidakValidException("Objek PetaKota tidak boleh null saat inisialisasi data!");
         }
 
-        Perempatan a = new Perempatan("A", "Jl. Merdeka");
-        Perempatan b = new Perempatan("B", "Jl. Braga");
-        Perempatan c = new Perempatan("C", "Jl. Asia Afrika");
-        Perempatan d = new Perempatan("D", "Jl. Dago");
-        Perempatan e = new Perempatan("E", "Jl. Riau");
+Perempatan a = new Perempatan("A", "Jl. Merdeka");
+Perempatan b = new Perempatan("B", "Jl. Basuki Rahmat");
+Perempatan c = new Perempatan("C", "Jl. Kawi");
+Perempatan d = new Perempatan("D", "Jl. Ijen");
+Perempatan e = new Perempatan("E", "Jl. Semeru");
 
         peta.tambahPerempatan(a);
         peta.tambahPerempatan(b);
