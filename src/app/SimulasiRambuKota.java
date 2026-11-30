@@ -31,6 +31,7 @@ import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.border.TitledBorder;
+import model.DataRuasJalan;
 import model.Jalur;
 import model.KondisiJalan;
 import model.Perempatan;
@@ -250,24 +251,7 @@ public class SimulasiRambuKota extends JFrame {
 
     private void inisialisasiDataPeta() {
         try {
-            Perempatan a = new Perempatan("A", "Jl. Merdeka");
-            Perempatan b = new Perempatan("B", "Jl. Braga");
-            Perempatan c = new Perempatan("C", "Jl. Asia Afrika");
-            Perempatan d = new Perempatan("D", "Jl. Dago");
-            Perempatan e = new Perempatan("E", "Jl. Riau");
-
-            peta.tambahPerempatan(a);
-            peta.tambahPerempatan(b);
-            peta.tambahPerempatan(c);
-            peta.tambahPerempatan(d);
-            peta.tambahPerempatan(e);
-
-            peta.tambahJalur(new Jalur("A-B", a, b, 3, 100));
-            peta.tambahJalur(new Jalur("B-C", b, c, 4, 100));
-            peta.tambahJalur(new Jalur("C-D", c, d, 2, 100));
-            peta.tambahJalur(new Jalur("B-E", b, e, 5, 100));
-            peta.tambahJalur(new Jalur("E-D", e, d, 4, 100));
-            peta.tambahJalur(new Jalur("A-C", a, c, 11, 100));
+            DataRuasJalan.isiPetaDefault(peta);
         } catch (DataTidakValidException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Kesalahan Inisialisasi", JOptionPane.ERROR_MESSAGE);
         }
@@ -275,11 +259,10 @@ public class SimulasiRambuKota extends JFrame {
 
     private void terapkanPreset(String kodeTarget, int jumlahTarget, boolean semuaLancar) {
         try {
-            for (Jalur j : peta.getSemuaJalur().values()) {
-                j.setJumlahKendaraan(20);
-            }
-            if (!semuaLancar) {
-                peta.cariJalur(kodeTarget).setJumlahKendaraan(jumlahTarget);
+            if (semuaLancar) {
+                DataRuasJalan.terapkanSkenarioSemuaLancar(peta);
+            } else {
+                DataRuasJalan.terapkanSkenarioKepadatan(peta, kodeTarget, jumlahTarget);
             }
             cbJalur.setSelectedItem(kodeTarget);
             tfJumlahKendaraan.setText(String.valueOf(jumlahTarget));
