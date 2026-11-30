@@ -37,16 +37,7 @@ public class Jalur {
     }
 
     public KondisiJalan cekKondisi() {
-        double rasio = hitungRasioKepadatan();
-        if (rasio < 0.50) {
-            return KondisiJalan.LANCAR;
-        } else if (rasio < 0.75) {
-            return KondisiJalan.RAMAI;
-        } else if (rasio < 1.00) {
-            return KondisiJalan.PADAT;
-        } else {
-            return KondisiJalan.MACET;
-        }
+        return AnalisisKepadatan.tentukanKondisi(hitungRasioKepadatan());
     }
 
     public int getSisaKapasitas() {

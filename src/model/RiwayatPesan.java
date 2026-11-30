@@ -1,7 +1,9 @@
 package model;
 
 import exception.DataTidakValidException;
+import java.util.LinkedHashMap;
 import java.util.LinkedList;
+import java.util.Map;
 
 /**
  * Mengelola catatan riwayat perubahan status papan rambu dinamis
@@ -47,6 +49,68 @@ public class RiwayatPesan {
 
     public PesanRambu getRiwayatTerbaru() {
         return daftarRiwayat.peekFirst();
+    }
+
+    /**
+     * Mengambil catatan riwayat paling lama (ujung belakang LinkedList) tanpa menghapusnya.
+     */
+    public PesanRambu getRiwayatTerlama() {
+        return daftarRiwayat.peekLast();
+    }
+
+    /**
+     * Menghapus dan mengembalikan catatan paling lama dari ujung belakang LinkedList.
+     */
+    public PesanRambu hapusRiwayatTerlama() {
+        return daftarRiwayat.pollLast();
+    }
+
+    /**
+     * Memfilter riwayat pesan berdasarkan kode jalur tertentu (misal "B-C").
+     */
+    public LinkedList<PesanRambu> cariBerdasarkanJalur(String kodeJalur) {
+        LinkedList<PesanRambu> hasil = new LinkedList<>();
+        if (kodeJalur == null || kodeJalur.trim().isEmpty()) {
+            return hasil;
+        }
+        for (PesanRambu pesan : daftarRiwayat) {
+            if (kodeJalur.equalsIgnoreCase(pesan.getKodeJalur())) {
+                hasil.add(pesan);
+            }
+        }
+        return hasil;
+    }
+
+    /**
+     * Memfilter riwayat pesan berdasarkan tingkat urgensi / status (misal "LANCAR", "MACET").
+     */
+    public LinkedList<PesanRambu> cariBerdasarkanUrgensi(String tingkatUrgensi) {
+        LinkedList<PesanRambu> hasil = new LinkedList<>();
+        if (tingkatUrgensi == null || tingkatUrgensi.trim().isEmpty()) {
+            return hasil;
+        }
+        for (PesanRambu pesan : daftarRiwayat) {
+            if (tingkatUrgensi.equalsIgnoreCase(pesan.getTingkatUrgensi())) {
+                hasil.add(pesan);
+            }
+        }
+        return hasil;
+    }
+
+    /**
+     * Menghitung jumlah kemunculan setiap tingkat urgensi pada riwayat pesan.
+     */
+    public Map<String, Integer> getStatistikUrgensi() {
+        Map<String, Integer> statistik = new LinkedHashMap<>();
+        for (PesanRambu pesan : daftarRiwayat) {
+            String urgensi = pesan.getTingkatUrgensi();
+            statistik.put(urgensi, statistik.getOrDefault(urgensi, 0) + 1);
+        }
+        return statistik;
+    }
+
+    public int getBatasMaksimal() {
+        return batasMaksimal;
     }
 
     public int getJumlahCatatan() {
