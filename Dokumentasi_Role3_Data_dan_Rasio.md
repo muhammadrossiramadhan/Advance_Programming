@@ -10,10 +10,10 @@ Dokumen ini merangkum seluruh rancangan data ruas jalan, logika ambang batas kep
 | Kode | Nama Jalan / Lokasi | Peran pada Simulasi |
 | :---: | :--- | :--- |
 | **A** | Jl. Merdeka | Titik Asal (Start) |
-| **B** | Jl. Braga | Simpul Percabangan Utama |
-| **C** | Jl. Asia Afrika | Simpul Jalur Tengah / Atas |
-| **D** | Jl. Dago | Titik Tujuan (Finish) |
-| **E** | Jl. Riau | Simpul Jalur Alternatif Bawah |
+| **B** | Jl. Basuki Rahmat | Simpul Percabangan Utama |
+| **C** | Jl. Kawi | Simpul Jalur Tengah / Atas |
+| **D** | Jl. Ijen | Titik Tujuan (Finish) |
+| **E** | Jl. Semeru | Simpul Jalur Alternatif Bawah |
 
 ### B. Daftar Ruas Jalan (Edge / Sisi Terarah)
 | Kode Jalur | Asal → Tujuan | Waktu Tempuh Normal (menit) | Kapasitas Maksimal (kendaraan) | Kondisi Awal Default |
