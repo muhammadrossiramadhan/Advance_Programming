@@ -1,5 +1,7 @@
 # Dokumentasi Proyek: Sistem Rambu Informasi Dinamis Perkotaan
 
+![Animasi Simulasi Rambu Kota Malang](assets/animasi-rambu.svg)
+
 Dokumen ini menjelaskan struktur package, arsitektur OOP, alasan penggunaan algoritma Dijkstra dengan faktor `pengaliMacet`, serta cara menjalankan aplikasi GUI berbasis Java Swing (`javax.swing.*`).
 
 ---
