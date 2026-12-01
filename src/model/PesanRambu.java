@@ -20,15 +20,23 @@ public abstract class PesanRambu {
 
     public PesanRambu(String kodeJalur, String modeAlgoritma, LinkedList<Perempatan> rute)
             throws DataTidakValidException {
+        this(kodeJalur, modeAlgoritma, rute, true);
+    }
+
+    protected PesanRambu(String kodeJalur, String modeAlgoritma,
+                         LinkedList<Perempatan> rute, boolean wajibRute)
+            throws DataTidakValidException {
         if (kodeJalur == null || kodeJalur.trim().isEmpty()) {
             throw new DataTidakValidException("Kode jalur pada pesan rambu tidak boleh kosong!");
         }
-        if (rute == null || rute.isEmpty()) {
+        if (wajibRute && (rute == null || rute.isEmpty())) {
             throw new DataTidakValidException("Rute perempatan tidak boleh kosong!");
         }
-        this.kodeJalur = kodeJalur;
-        this.modeAlgoritma = (modeAlgoritma == null || modeAlgoritma.trim().isEmpty()) ? "TERCEPAT" : modeAlgoritma;
-        this.rute = new LinkedList<>(rute);
+        this.kodeJalur = kodeJalur.trim();
+        this.modeAlgoritma = (modeAlgoritma == null || modeAlgoritma.trim().isEmpty())
+                ? "TERCEPAT"
+                : modeAlgoritma.trim();
+        this.rute = (rute == null) ? new LinkedList<>() : new LinkedList<>(rute);
         this.waktuDibuat = LocalDateTime.now();
     }
 
@@ -53,7 +61,7 @@ public abstract class PesanRambu {
     public abstract String getKodeWarnaHex();
 
     /**
-     * Mengembalikan tingkat urgensi rambu (NORMAL, PERHATIAN, WASPADA, BAHAYA).
+     * Mengembalikan tingkat urgensi rambu (LANCAR, RAMAI, PADAT, MACET, TERPUTUS, SISTEM).
      */
     public abstract String getTingkatUrgensi();
 
@@ -66,6 +74,9 @@ public abstract class PesanRambu {
      * Helper method untuk memformat rantai perempatan menjadi teks panah "A -> B -> C".
      */
     protected String formatRute() {
+        if (rute.isEmpty()) {
+            return "-";
+        }
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < rute.size(); i++) {
             sb.append(rute.get(i).getKode());
@@ -94,6 +105,18 @@ public abstract class PesanRambu {
 
     public LinkedList<Perempatan> getRute() {
         return new LinkedList<>(rute);
+    }
+
+    public String getKodeAsal() {
+        return rute.isEmpty() ? "-" : rute.getFirst().getKode();
+    }
+
+    public String getKodeTujuan() {
+        return rute.isEmpty() ? "-" : rute.getLast().getKode();
+    }
+
+    public String getPasanganDestinasi() {
+        return rute.isEmpty() ? "-" : getKodeAsal() + " -> " + getKodeTujuan();
     }
 
     public LocalDateTime getWaktuDibuat() {
