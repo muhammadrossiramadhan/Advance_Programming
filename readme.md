@@ -1,5 +1,9 @@
 # Dokumentasi Proyek: Sistem Rambu Informasi Dinamis Perkotaan
 
+## Demo Animasi 3D Lalu Lintas by zakiyyan agif
+
+https://github.com/user-attachments/assets/3f911336-45b9-4da0-b5e0-24b62be7e306
+
 ![Animasi Simulasi Rambu Kota Malang](assets/animasi-rambu.svg)
 
 Dokumen ini menjelaskan struktur package, arsitektur OOP, alasan penggunaan algoritma Dijkstra dengan faktor `pengaliMacet`, serta cara menjalankan aplikasi GUI berbasis Java Swing (`javax.swing.*`).
