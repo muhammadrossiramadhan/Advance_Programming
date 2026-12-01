@@ -394,14 +394,14 @@ public class PanelDokumentasi extends JPanel {
         sb.append("<li><code>KondisiJalan.java</code>: Enum status jalan (<code>LANCAR</code> 1.0x, <code>RAMAI</code> 1.5x, <code>PADAT</code> 2.0x, <code>MACET</code> 3.0x).</li>");
         sb.append("<li><code>Perempatan.java</code>: Representasi simpul (node) <code>A</code>, <code>B</code>, <code>C</code>, <code>D</code>, <code>E</code>.</li>");
         sb.append("<li><code>Jalur.java</code>: Representasi sisi (edge) berarah dengan <code>waktuNormal</code>, <code>kapasitasMaksimal</code>, dan <code>cekKondisi()</code>.</li>");
-        sb.append("<li><code>PetaKota.java</code>: Struktur graf memakai <code>HashMap</code> dan <code>LinkedList</code>.</li>");
+        sb.append("<li><code>PetaKota.java</code>: Struktur graf memakai <code>HashMap</code> dan <code>LinkedList</code> serta method CRUD (<code>tambah/perbarui/hapus</code> perempatan &amp; jalur, <code>resetPeta()</code>).</li>");
         sb.append("<li><code>PesanRambu.java</code> (beserta <code>PesanLancar</code>, <code>PesanRamai</code>, <code>PesanPadat</code>, <code>PesanMacet</code>) &amp; <code>PesanRambuFactory.java</code>: Hirarki pesan papan rambu dinamis berbasis Factory Pattern.</li>");
         sb.append("<li><code>RiwayatPesan.java</code>: Penyimpan catatan kronologis perubahan pesan rambu memakai <code>LinkedList&lt;PesanRambu&gt;</code>.</li></ul>");
         sb.append("<h2>Package algoritma &amp; app</h2><ul>");
         sb.append("<li><code>PemilihJalur.java</code>: Interface kontrak pencarian rute <code>cariRute(peta, asal, tujuan)</code>.</li>");
         sb.append("<li><code>PemilihDijkstra.java</code>: Abstract class Dijkstra berbasis <code>PriorityQueue</code>.</li>");
         sb.append("<li><code>PemilihJalurTerpendek.java</code> &amp; <code>PemilihJalurTercepat.java</code>: Subclass perhitungan biaya.</li>");
-        sb.append("<li><code>PanelPetaLive.java</code>, <code>PanelPovPengendara.java</code>, <code>PanelInfoBobot.java</code>, <code>PanelRiwayatPesan.java</code>, <code>PanelDokumentasi.java</code>, <code>SimulasiRambuKota.java</code>: Antarmuka GUI Swing.</li>");
+        sb.append("<li><code>PanelPetaLive.java</code>, <code>PanelPovPengendara.java</code>, <code>PanelInfoBobot.java</code>, <code>PanelEditorPeta.java</code>, <code>PanelRiwayatPesan.java</code>, <code>PanelDokumentasi.java</code>, <code>SimulasiRambuKota.java</code>: Antarmuka GUI Swing v2.0.</li>");
         sb.append("</ul>");
         return bungkusHtml("3. Peta Package &amp; Seluruh File Kode", sb.toString());
     }
@@ -438,10 +438,9 @@ public class PanelDokumentasi extends JPanel {
     private String buatHtmlPanduanGui() {
         StringBuilder sb = new StringBuilder();
         sb.append("<ol>");
-        sb.append("<li><b>Kontrol Operator:</b> Pilih jalur di combo box, isi jumlah kendaraan, lalu klik <i>Update Kepadatan</i>.</li>");
-        sb.append("<li><b>Tombol Preset Uji:</b> Gunakan tombol cepat untuk menguji perpindahan rute seketika.</li>");
-        sb.append("<li><b>Panel Peta Live:</b> Memperlihatkan kondisi jalur, angka bobot real-time, sorotan rute aktif, dan mobil yang melambat di jalur padat/macet.</li>");
-        sb.append("<li><b>Panel POV &amp; Info Bobot:</b> Sisi kanan menampilkan sudut pandang pengemudi, tabel bobot seluruh jalur, dan perbandingan 3 rute kandidat.</li>");
+        sb.append("<li><b>Dynamic Start &amp; Finish (v2.0):</b> Pilih sembarang titik <i>Asal</i> dan <i>Tujuan</i> di dropdown atau klik tombol <i>Tukar</i> untuk membalik arah rute seketika.</li>");
+        sb.append("<li><b>Editor Peta CRUD (Tab 2):</b> Tambah, ubah, atau hapus perempatan (klik peta untuk koordinat X, Y) dan jalur (termasuk opsi 2 arah bolak-balik), lalu lihat Dijkstra otomatis menyesuaikan graf baru.</li>");
+        sb.append("<li><b>Kontrol Operator &amp; Preset:</b> Pilih jalur, isi jumlah kendaraan, klik <i>Update Kepadatan</i>, atau gunakan tombol preset uji cepat.</li>");
         sb.append("<li><b>Uji Validasi Error:</b> Masukkan angka negatif seperti <code>-50</code> atau teks bukan angka untuk melihat dialog <code>JOptionPane</code>.</li>");
         sb.append("</ol>");
         return bungkusHtml("6. Panduan GUI &amp; Skenario Uji", sb.toString());
