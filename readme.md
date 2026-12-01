@@ -2,7 +2,7 @@
 
 ## Demo Animasi 3D Lalu Lintas by zakiyyan agif
 
-https://github.com/user-attachments/assets/3f911336-45b9-4da0-b5e0-24b62be7e306
+[https://github.com/user-attachments/assets/3f911336-45b9-4da0-b5e0-24b62be7e306](https://github.com/user-attachments/assets/57635175-2ddc-4a57-88af-a69de756afcb)
 
 ![Animasi Simulasi Rambu Kota Malang](assets/animasi-rambu.svg)
 
