@@ -2,6 +2,7 @@ package app;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.GradientPaint;
@@ -10,7 +11,10 @@ import java.awt.Graphics2D;
 import java.awt.Polygon;
 import java.awt.RenderingHints;
 import java.awt.Shape;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.GeneralPath;
 import java.awt.geom.Point2D;
@@ -22,6 +26,7 @@ import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import javax.swing.JPanel;
 import model.Jalur;
 import model.KondisiJalan;
@@ -37,8 +42,11 @@ public class PanelPetaLive extends JPanel {
     private boolean kameraIkutiMobil = false;
     private boolean modeTercepat = true;
     private double faseDenyut = 0.0;
+
     private String kodeAsal = "A";
     private String kodeTujuan = "D";
+    private boolean modePilihKoordinat = false;
+    private Consumer<Point2D.Double> listenerKlikKoordinat;
 
     private int indeksSegmen = 0;
     private double progresSegmen = 0.0;
@@ -46,33 +54,48 @@ public class PanelPetaLive extends JPanel {
     private double posisiMobilX = 175.0;
     private double posisiMobilY = 255.0;
     private double sudutMobilRad = 0.0;
-    private String kodeJalurSaatIni = "A-B";
+    private String kodeJalurSaatIni = "-";
     private KondisiJalan kondisiSaatIni = KondisiJalan.LANCAR;
-    private int kecepatanKmh = 60;
-    private String arahBerikutnya = "B (Jl. Braga)";
+    private int kecepatanKmh = 62;
+    private String arahBerikutnya = "-";
 
     private final Map<String, Point2D.Double> koordinatPerempatan = new HashMap<>();
-    private final Map<String, List<Point2D.Double>> jalurPolyline = new HashMap<>();
+    private final Map<String, List<Point2D.Double>> jalurPolylineBawaan = new HashMap<>();
 
     public PanelPetaLive(PetaKota peta) {
         this.peta = peta;
         setBackground(Color.WHITE);
-        inisialisasiKoordinat();
+        inisialisasiKoordinatDefault();
+
+        addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (!modePilihKoordinat || listenerKlikKoordinat == null) {
+                    return;
+                }
+                Point2D.Double pt = konversiLayarKeLogis(e.getX(), e.getY());
+                if (pt.x >= 45 && pt.x <= 725 && pt.y >= 70 && pt.y <= 535) {
+                    listenerKlikKoordinat.accept(pt);
+                }
+            }
+        });
     }
 
-    private void inisialisasiKoordinat() {
+    public void inisialisasiKoordinatDefault() {
+        koordinatPerempatan.clear();
         koordinatPerempatan.put("A", new Point2D.Double(175, 255));
         koordinatPerempatan.put("B", new Point2D.Double(350, 255));
         koordinatPerempatan.put("C", new Point2D.Double(535, 255));
         koordinatPerempatan.put("D", new Point2D.Double(685, 255));
         koordinatPerempatan.put("E", new Point2D.Double(520, 125));
 
-        jalurPolyline.put("A-B", buatTitik(175, 255, 350, 255));
-        jalurPolyline.put("B-C", buatTitik(350, 255, 535, 255));
-        jalurPolyline.put("C-D", buatTitik(535, 255, 685, 255));
-        jalurPolyline.put("B-E", buatTitik(350, 255, 350, 125, 520, 125));
-        jalurPolyline.put("E-D", buatTitik(520, 125, 685, 125, 685, 255));
-        jalurPolyline.put("A-C", buatTitik(175, 255, 175, 425, 535, 425, 535, 255));
+        jalurPolylineBawaan.clear();
+        jalurPolylineBawaan.put("A-B", buatTitik(175, 255, 350, 255));
+        jalurPolylineBawaan.put("B-C", buatTitik(350, 255, 535, 255));
+        jalurPolylineBawaan.put("C-D", buatTitik(535, 255, 685, 255));
+        jalurPolylineBawaan.put("B-E", buatTitik(350, 255, 350, 125, 520, 125));
+        jalurPolylineBawaan.put("E-D", buatTitik(520, 125, 685, 125, 685, 255));
+        jalurPolylineBawaan.put("A-C", buatTitik(175, 255, 175, 425, 535, 425, 535, 255));
     }
 
     private List<Point2D.Double> buatTitik(double... xy) {
@@ -83,6 +106,37 @@ public class PanelPetaLive extends JPanel {
         return hasil;
     }
 
+    private Point2D.Double konversiLayarKeLogis(int sx, int sy) {
+        double skala = Math.min(getWidth() / LOGICAL_W, getHeight() / LOGICAL_H);
+        double offsetX = (getWidth() - LOGICAL_W * skala) / 2.0;
+        double offsetY = (getHeight() - LOGICAL_H * skala) / 2.0;
+        double lx = (sx - offsetX) / Math.max(0.001, skala);
+        double ly = (sy - offsetY) / Math.max(0.001, skala);
+        return new Point2D.Double(Math.round(lx), Math.round(ly));
+    }
+
+    public void setModePilihKoordinat(boolean aktif, Consumer<Point2D.Double> listener) {
+        this.modePilihKoordinat = aktif;
+        this.listenerKlikKoordinat = listener;
+        setCursor(aktif ? Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR) : Cursor.getDefaultCursor());
+        repaint();
+    }
+
+    public void setKoordinatPerempatan(String kode, double x, double y) {
+        double cx = Math.max(55, Math.min(720, x));
+        double cy = Math.max(75, Math.min(525, y));
+        koordinatPerempatan.put(kode, new Point2D.Double(cx, cy));
+        repaint();
+    }
+
+    public Point2D.Double getKoordinatPerempatan(String kode) {
+        return koordinatPerempatan.get(kode);
+    }
+
+    public void hapusKoordinatPerempatan(String kode) {
+        koordinatPerempatan.remove(kode);
+        repaint();
+    }
     public void setAsalTujuan(String asal, String tujuan) {
         this.kodeAsal = asal;
         this.kodeTujuan = tujuan;
@@ -118,20 +172,13 @@ public class PanelPetaLive extends JPanel {
         progresSegmen = 0.0;
         tibaDiTujuan = false;
         if (ruteAktif != null && !ruteAktif.isEmpty()) {
-            Point2D.Double p = koordinatPerempatan.get(ruteAktif.getFirst().getKode());
-            if (p != null) {
-                posisiMobilX = p.x;
-                posisiMobilY = p.y;
-            }
+            Point2D.Double p = dapatkanKoordinatAman(ruteAktif.getFirst().getKode());
+            posisiMobilX = p.x;
+            posisiMobilY = p.y;
         } else {
-            Point2D.Double asalPt = koordinatPerempatan.get(kodeAsal);
-            if (asalPt != null) {
-                posisiMobilX = asalPt.x;
-                posisiMobilY = asalPt.y;
-            } else {
-                posisiMobilX = 175.0;
-                posisiMobilY = 255.0;
-            }
+            Point2D.Double p = dapatkanKoordinatAman(kodeAsal);
+            posisiMobilX = p.x;
+            posisiMobilY = p.y;
         }
         sudutMobilRad = 0.0;
         perbaruiInfoSegmen();
@@ -142,34 +189,6 @@ public class PanelPetaLive extends JPanel {
             }
         }
         repaint();
-    }
-
-    private List<Point2D.Double> dapatkanPolylineJalur(String kodeJalur) {
-        if (kodeJalur == null) {
-            return null;
-        }
-        List<Point2D.Double> pts = jalurPolyline.get(kodeJalur);
-        if (pts != null && pts.size() >= 2) {
-            return pts;
-        }
-        String[] bagian = kodeJalur.split("-");
-        if (bagian.length == 2) {
-            List<Point2D.Double> balik = jalurPolyline.get(bagian[1] + "-" + bagian[0]);
-            if (balik != null && balik.size() >= 2) {
-                List<Point2D.Double> terbalik = new ArrayList<>(balik);
-                Collections.reverse(terbalik);
-                return terbalik;
-            }
-            Point2D.Double p1 = koordinatPerempatan.get(bagian[0]);
-            Point2D.Double p2 = koordinatPerempatan.get(bagian[1]);
-            if (p1 != null && p2 != null) {
-                List<Point2D.Double> garis = new ArrayList<>();
-                garis.add(p1);
-                garis.add(p2);
-                return garis;
-            }
-        }
-        return null;
     }
 
     public void updateAnimasi(double dtDetik) {
@@ -205,11 +224,9 @@ public class PanelPetaLive extends JPanel {
             progresSegmen = 0.0;
             if (indeksSegmen >= ruteAktif.size() - 1) {
                 tibaDiTujuan = true;
-                Point2D.Double akhir = koordinatPerempatan.get(ruteAktif.getLast().getKode());
-                if (akhir != null) {
-                    posisiMobilX = akhir.x;
-                    posisiMobilY = akhir.y;
-                }
+                Point2D.Double akhir = dapatkanKoordinatAman(ruteAktif.getLast().getKode());
+                posisiMobilX = akhir.x;
+                posisiMobilY = akhir.y;
                 kecepatanKmh = 0;
                 arahBerikutnya = "Tiba di " + ruteAktif.getLast().toString();
                 repaint();
@@ -224,6 +241,74 @@ public class PanelPetaLive extends JPanel {
         }
 
         repaint();
+    }
+
+    private Point2D.Double dapatkanKoordinatAman(String kode) {
+        if (kode != null && koordinatPerempatan.containsKey(kode)) {
+            return koordinatPerempatan.get(kode);
+        }
+        int indeks = Math.max(0, koordinatPerempatan.size());
+        double autoX = 160 + (indeks % 4) * 145;
+        double autoY = 140 + (indeks / 4) * 130;
+        Point2D.Double p = new Point2D.Double(Math.min(700, autoX), Math.min(500, autoY));
+        if (kode != null) {
+            koordinatPerempatan.put(kode, p);
+        }
+        return p;
+    }
+
+    private List<Point2D.Double> dapatkanPolylineJalur(String kodeJalur) {
+        if (jalurPolylineBawaan.containsKey(kodeJalur)) {
+            try {
+                Jalur j = peta.cariJalur(kodeJalur);
+                Point2D.Double pDari = dapatkanKoordinatAman(j.getDari().getKode());
+                Point2D.Double pKe = dapatkanKoordinatAman(j.getKe().getKode());
+                List<Point2D.Double> bawaan = jalurPolylineBawaan.get(kodeJalur);
+                if (bawaan.get(0).distance(pDari) < 1.0 && bawaan.get(bawaan.size() - 1).distance(pKe) < 1.0) {
+                    return bawaan;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        String[] bagian = kodeJalur.split("-");
+        if (bagian.length == 2) {
+            String kodeBalikBawaan = bagian[1] + "-" + bagian[0];
+            if (jalurPolylineBawaan.containsKey(kodeBalikBawaan)) {
+                try {
+                    Jalur j = peta.cariJalur(kodeJalur);
+                    Point2D.Double pDari = dapatkanKoordinatAman(j.getDari().getKode());
+                    Point2D.Double pKe = dapatkanKoordinatAman(j.getKe().getKode());
+                    List<Point2D.Double> bawaanBalik = jalurPolylineBawaan.get(kodeBalikBawaan);
+                    if (bawaanBalik.get(0).distance(pKe) < 1.0
+                            && bawaanBalik.get(bawaanBalik.size() - 1).distance(pDari) < 1.0) {
+                        List<Point2D.Double> terbalik = new ArrayList<>(bawaanBalik);
+                        Collections.reverse(terbalik);
+                        return terbalik;
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        try {
+            Jalur j = peta.cariJalur(kodeJalur);
+            Point2D.Double p1 = dapatkanKoordinatAman(j.getDari().getKode());
+            Point2D.Double p2 = dapatkanKoordinatAman(j.getKe().getKode());
+            String kodeBalik = j.getKe().getKode() + "-" + j.getDari().getKode();
+            boolean adaBalik = peta.getSemuaJalur().containsKey(kodeBalik);
+            if (!adaBalik) {
+                return buatTitik(p1.x, p1.y, p2.x, p2.y);
+            }
+            double dx = p2.x - p1.x;
+            double dy = p2.y - p1.y;
+            double len = Math.max(1.0, Math.hypot(dx, dy));
+            double nx = -dy / len * 11.0;
+            double ny = dx / len * 11.0;
+            double mx = (p1.x + p2.x) / 2.0 + nx;
+            double my = (p1.y + p2.y) / 2.0 + ny;
+            return buatTitik(p1.x, p1.y, mx, my, p2.x, p2.y);
+        } catch (Exception ex) {
+            return null;
+        }
     }
 
     private void perbaruiInfoSegmen() {
@@ -307,10 +392,6 @@ public class PanelPetaLive extends JPanel {
         return sudutMobilRad;
     }
 
-    public boolean isTibaDiTujuan() {
-        return tibaDiTujuan;
-    }
-
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
@@ -338,7 +419,7 @@ public class PanelPetaLive extends JPanel {
         g2.clip(bingkaiDalam);
 
         AffineTransform transformAsli = g2.getTransform();
-        if (kameraIkutiMobil) {
+        if (kameraIkutiMobil && !modePilihKoordinat) {
             double zoom = 1.95;
             double pusatX = bingkaiDalam.getCenterX();
             double pusatY = bingkaiDalam.getCenterY();
@@ -347,26 +428,36 @@ public class PanelPetaLive extends JPanel {
             g2.translate(-posisiMobilX, -posisiMobilY);
         }
 
-        gambarSekatBlokKota(g2);
+        Area areaPemotong = buatAreaPemotong();
+        gambarSekatBlokKota(g2, areaPemotong);
         gambarEmpatJalurMasukKiri(g2);
         gambarSemuaJalur(g2);
         gambarSorotanRuteAktif(g2);
-        gambarSilangBiru(g2);
+        gambarSilangBiru(g2, areaPemotong);
         gambarPapanRambuDinamis(g2);
-        gambarPanahArus(g2);
-        gambarLabelJalur(g2);
+        gambarPanahDanLabelSemuaJalur(g2);
         gambarPerempatan(g2);
-        gambarPinTujuanD(g2);
-        gambarMobil(g2);
+        gambarPenandaAsalTujuan(g2);
+        if (ruteAktif != null && ruteAktif.size() >= 2) {
+            gambarMobil(g2);
+        }
 
         g2.setTransform(transformAsli);
         g2.setClip(klipAsli);
 
-        g2.setColor(Color.BLACK);
-        g2.setStroke(new BasicStroke(2.2f));
+        g2.setColor(modePilihKoordinat ? new Color(37, 99, 235) : Color.BLACK);
+        g2.setStroke(new BasicStroke(modePilihKoordinat ? 3.0f : 2.2f));
         g2.draw(bingkaiLuar);
         g2.setStroke(new BasicStroke(1.2f));
         g2.draw(bingkaiDalam);
+
+        if (modePilihKoordinat) {
+            g2.setColor(new Color(37, 99, 235, 225));
+            g2.fillRoundRect(42, 62, 330, 30, 8, 8);
+            g2.setColor(Color.WHITE);
+            g2.setFont(new Font("Segoe UI", Font.BOLD, 14));
+            g2.drawString("MODE PILIH TITIK: Klik area peta untuk (X, Y)", 54, 82);
+        }
 
         g2.dispose();
     }
@@ -380,9 +471,52 @@ public class PanelPetaLive extends JPanel {
         g2.drawString(judul, x, 34);
     }
 
-    private void gambarSekatBlokKota(Graphics2D g2) {
-        Color isiBlok = new Color(240, 243, 248);
-        Color garisBlok = new Color(190, 198, 210);
+    private Area buatAreaPemotong() {
+        Area pemotong = new Area();
+        float lebarKoridor = 46f;
+        BasicStroke strokeJalan = new BasicStroke(lebarKoridor, BasicStroke.CAP_SQUARE, BasicStroke.JOIN_MITER);
+
+        for (Jalur j : peta.getSemuaJalur().values()) {
+            List<Point2D.Double> pts = dapatkanPolylineJalur(j.getKodeJalur());
+            if (pts != null && pts.size() >= 2) {
+                GeneralPath path = buatGeneralPath(pts);
+                pemotong.add(new Area(strokeJalan.createStrokedShape(path)));
+            }
+        }
+
+        double setengah = lebarKoridor / 2.0;
+        for (Perempatan node : peta.getSemuaPerempatan().values()) {
+            Point2D.Double p = dapatkanKoordinatAman(node.getKode());
+            pemotong.add(new Area(new Rectangle2D.Double(
+                p.x - setengah,
+                p.y - setengah,
+                lebarKoridor,
+                lebarKoridor
+            )));
+        }
+
+        if (peta.getSemuaPerempatan().containsKey("A")) {
+            int[] posisiY = {196, 232, 272, 308};
+            for (int y : posisiY) {
+                pemotong.add(new Area(new Rectangle2D.Double(34.0, y - 12.0, 130.0, 24.0)));
+            }
+        }
+
+        return pemotong;
+    }
+
+    private GeneralPath buatGeneralPath(List<Point2D.Double> pts) {
+        GeneralPath path = new GeneralPath();
+        path.moveTo(pts.get(0).x, pts.get(0).y);
+        for (int i = 1; i < pts.size(); i++) {
+            path.lineTo(pts.get(i).x, pts.get(i).y);
+        }
+        return path;
+    }
+
+    private void gambarSekatBlokKota(Graphics2D g2, Area areaPemotong) {
+        Color isiBlok = new Color(241, 245, 249);
+        Color garisBlok = new Color(203, 213, 225);
 
         double[][] blok = {
             {44, 68, 108, 108},
@@ -396,17 +530,25 @@ public class PanelPetaLive extends JPanel {
             {556, 448, 170, 82}
         };
 
-        g2.setStroke(new BasicStroke(1.2f));
+        Area areaBlokKota = new Area();
         for (double[] b : blok) {
             RoundRectangle2D.Double r = new RoundRectangle2D.Double(b[0], b[1], b[2], b[3], 6, 6);
-            g2.setColor(isiBlok);
-            g2.fill(r);
-            g2.setColor(garisBlok);
-            g2.draw(r);
+            areaBlokKota.add(new Area(r));
         }
+
+        areaBlokKota.subtract(areaPemotong);
+
+        g2.setColor(isiBlok);
+        g2.fill(areaBlokKota);
+        g2.setColor(garisBlok);
+        g2.setStroke(new BasicStroke(1.4f));
+        g2.draw(areaBlokKota);
     }
 
     private void gambarEmpatJalurMasukKiri(Graphics2D g2) {
+        if (!peta.getSemuaPerempatan().containsKey("A")) {
+            return;
+        }
         int[] posisiY = {196, 232, 272, 308};
         Color marun = new Color(153, 27, 27);
         Color marunGelap = new Color(105, 16, 16);
@@ -428,15 +570,12 @@ public class PanelPetaLive extends JPanel {
     }
 
     private void gambarSemuaJalur(Graphics2D g2) {
-        for (Map.Entry<String, List<Point2D.Double>> entry : jalurPolyline.entrySet()) {
-            String kode = entry.getKey();
-            List<Point2D.Double> pts = entry.getValue();
-
-            KondisiJalan kondisi = KondisiJalan.LANCAR;
-            try {
-                kondisi = peta.cariJalur(kode).cekKondisi();
-            } catch (Exception ignored) {
+        for (Jalur j : peta.getSemuaJalur().values()) {
+            List<Point2D.Double> pts = dapatkanPolylineJalur(j.getKodeJalur());
+            if (pts == null || pts.size() < 2) {
+                continue;
             }
+            KondisiJalan kondisi = j.cekKondisi();
 
             if (kondisi == KondisiJalan.PADAT) {
                 g2.setColor(new Color(251, 146, 60, 140));
@@ -518,7 +657,7 @@ public class PanelPetaLive extends JPanel {
         if (ruteAktif == null || ruteAktif.size() < 2) {
             return;
         }
-        g2.setColor(new Color(37, 99, 235, 85));
+        g2.setColor(new Color(37, 99, 235, 95));
         g2.setStroke(new BasicStroke(22f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         for (int i = 0; i < ruteAktif.size() - 1; i++) {
             String kode = ruteAktif.get(i).getKode() + "-" + ruteAktif.get(i + 1).getKode();
@@ -538,11 +677,14 @@ public class PanelPetaLive extends JPanel {
         g2.draw(path);
     }
 
-    private void gambarSilangBiru(Graphics2D g2) {
+    private void gambarSilangBiru(Graphics2D g2, Area areaPemotong) {
         double[][] posisi = {{265, 125}, {625, 425}};
         g2.setColor(new Color(29, 78, 216));
         g2.setStroke(new BasicStroke(3.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         for (double[] p : posisi) {
+            if (areaPemotong.contains(p[0], p[1])) {
+                continue;
+            }
             int x = (int) p[0];
             int y = (int) p[1];
             g2.drawLine(x - 8, y - 8, x + 8, y + 8);
@@ -588,14 +730,86 @@ public class PanelPetaLive extends JPanel {
         }
     }
 
-    private void gambarPanahArus(Graphics2D g2) {
+    private void gambarPanahDanLabelSemuaJalur(Graphics2D g2) {
         Color merahPanah = new Color(215, 30, 30);
-        gambarPanahKecil(g2, 265, 255, 0.0, merahPanah);
-        gambarPanahKecil(g2, 445, 255, 0.0, merahPanah);
-        gambarPanahKecil(g2, 612, 255, 0.0, merahPanah);
-        gambarPanahKecil(g2, 435, 125, 0.0, merahPanah);
-        gambarPanahKecil(g2, 685, 185, Math.PI / 2.0, merahPanah);
-        gambarPanahKecil(g2, 355, 425, 0.0, merahPanah);
+
+        for (Jalur j : peta.getSemuaJalur().values()) {
+            String kode = j.getKodeJalur();
+            List<Point2D.Double> pts = dapatkanPolylineJalur(kode);
+            if (pts == null || pts.size() < 2) {
+                continue;
+            }
+            Point2D.Double tengah = titikTengahPolyline(pts);
+            double sudut = sudutTengahPolyline(pts);
+            gambarPanahKecil(g2, tengah.x, tengah.y, sudut, merahPanah);
+
+            boolean dominanVertikal = Math.abs(Math.sin(sudut)) > Math.abs(Math.cos(sudut));
+            int lx;
+            int ly;
+            int bx;
+            int by;
+            if (dominanVertikal) {
+                lx = (int) Math.round(tengah.x) + 18;
+                ly = (int) Math.round(tengah.y) + 5;
+                bx = (int) Math.round(tengah.x) - 74;
+                by = (int) Math.round(tengah.y) + 5;
+            } else {
+                lx = (int) Math.round(tengah.x) - 32;
+                ly = (int) Math.round(tengah.y) - 18;
+                bx = (int) Math.round(tengah.x) - 26;
+                by = (int) Math.round(tengah.y) + 30;
+            }
+
+            if ("A-B".equals(kode)) {
+                lx = 224; ly = 234; bx = 232; by = 286;
+            } else if ("B-C".equals(kode)) {
+                lx = 406; ly = 234; bx = 410; by = 286;
+            } else if ("C-D".equals(kode)) {
+                lx = 574; ly = 234; bx = 578; by = 286;
+            } else if ("B-E".equals(kode)) {
+                lx = 392; ly = 105; bx = 396; by = 152;
+            } else if ("E-D".equals(kode)) {
+                lx = 568; ly = 105; bx = 572; by = 152;
+            } else if ("A-C".equals(kode)) {
+                lx = 265; ly = 456; bx = 316; by = 412;
+            }
+
+            String[] bagian = kode.split("-");
+            boolean adaBalik = bagian.length == 2 && peta.getSemuaJalur().containsKey(bagian[1] + "-" + bagian[0]);
+            boolean sembunyikanLabelDuplikat = adaBalik && ("B-A".equals(kode) || "C-B".equals(kode) || "D-C".equals(kode)
+                    || "E-B".equals(kode) || "D-E".equals(kode) || "C-A".equals(kode)
+                    || (!"E-D".equals(kode) && kode.compareTo(bagian[1] + "-" + bagian[0]) > 0));
+            if (sembunyikanLabelDuplikat) {
+                continue;
+            }
+
+            g2.setFont(new Font("Segoe UI", Font.BOLD, 15));
+            String namaLabel = "A-C".equals(kode) ? "Jalur A-C (Alternatif)" : "Jalur " + kode;
+            gambarTeksBerlatar(g2, namaLabel, lx, ly);
+
+            g2.setFont(new Font("Segoe UI", Font.BOLD, 14));
+            gambarLabelBobot(g2, j, bx, by);
+        }
+    }
+
+    private Point2D.Double titikTengahPolyline(List<Point2D.Double> pts) {
+        if (pts.size() == 3) {
+            return pts.get(1);
+        }
+        Point2D.Double a = pts.get(0);
+        Point2D.Double b = pts.get(pts.size() - 1);
+        return new Point2D.Double((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
+    }
+
+    private double sudutTengahPolyline(List<Point2D.Double> pts) {
+        if (pts.size() == 2) {
+            return Math.atan2(pts.get(1).y - pts.get(0).y, pts.get(1).x - pts.get(0).x);
+        }
+        if (pts.size() == 3) {
+            return Math.atan2(pts.get(2).y - pts.get(0).y, pts.get(2).x - pts.get(0).x);
+        }
+        int mid = pts.size() / 2;
+        return Math.atan2(pts.get(mid).y - pts.get(mid - 1).y, pts.get(mid).x - pts.get(mid - 1).x);
     }
 
     private void gambarPanahKecil(Graphics2D g2, double x, double y, double sudut, Color warna) {
@@ -608,79 +822,56 @@ public class PanelPetaLive extends JPanel {
         g2.setTransform(lama);
     }
 
-    private void gambarLabelJalur(Graphics2D g2) {
-        g2.setFont(new Font("Segoe UI", Font.BOLD, 16));
-        g2.setColor(new Color(30, 41, 59));
-
-        gambarTeksBerlatar(g2, "Jalur A-B", 224, 234);
-        gambarTeksBerlatar(g2, "Jalur B-C", 406, 234);
-        gambarTeksBerlatar(g2, "Jalur C-D", 574, 234);
-        gambarTeksBerlatar(g2, "Jalur B-E", 392, 105);
-        gambarTeksBerlatar(g2, "Jalur E-D", 568, 105);
-        gambarTeksBerlatar(g2, "Jalur A-C (Alternatif)", 265, 456);
-
-        g2.setFont(new Font("Segoe UI", Font.BOLD, 15));
-        gambarLabelBobot(g2, "A-B", 232, 286);
-        gambarLabelBobot(g2, "B-C", 410, 286);
-        gambarLabelBobot(g2, "C-D", 578, 286);
-        gambarLabelBobot(g2, "B-E", 396, 152);
-        gambarLabelBobot(g2, "E-D", 572, 152);
-        gambarLabelBobot(g2, "A-C", 316, 412);
-    }
-
-    private void gambarLabelBobot(Graphics2D g2, String kode, int x, int y) {
-        try {
-            Jalur j = peta.cariJalur(kode);
-            KondisiJalan k = j.cekKondisi();
-            double normal = j.getWaktuNormal();
-            double aktif = modeTercepat ? normal * k.getPengaliMacet() : normal;
-            String teks;
-            if (modeTercepat && k.getPengaliMacet() > 1.0) {
-                teks = String.format("%s: %.0f -> %.1f", kode, normal, aktif);
-            } else {
-                teks = String.format("%s: %.0f", kode, aktif);
-            }
-
-            String[] bagian = kode.split("-");
-            KondisiJalan kDominan = k;
-            if (bagian.length == 2) {
-                String kodeBalik = bagian[1] + "-" + bagian[0];
-                try {
-                    Jalur jb = peta.cariJalur(kodeBalik);
-                    KondisiJalan kb = jb.cekKondisi();
-                    double aktifBalik = modeTercepat ? jb.getWaktuNormal() * kb.getPengaliMacet() : jb.getWaktuNormal();
-                    if (Math.abs(aktifBalik - aktif) > 0.05) {
-                        teks += String.format(" | %s: %.1f", kodeBalik, aktifBalik);
-                    }
-                    if (kb.getPengaliMacet() > kDominan.getPengaliMacet()) {
-                        kDominan = kb;
-                    }
-                } catch (Exception ignored) {
-                }
-            }
-
-            Color warnaTeks;
-            if (kDominan == KondisiJalan.MACET) {
-                warnaTeks = new Color(185, 28, 28);
-            } else if (kDominan == KondisiJalan.PADAT) {
-                warnaTeks = new Color(194, 65, 12);
-            } else if (kDominan == KondisiJalan.RAMAI) {
-                warnaTeks = new Color(161, 98, 7);
-            } else {
-                warnaTeks = new Color(30, 64, 175);
-            }
-
-            FontMetrics fm = g2.getFontMetrics();
-            int w = fm.stringWidth(teks) + 14;
-            int h = fm.getHeight() + 4;
-            g2.setColor(new Color(255, 255, 255, 240));
-            g2.fillRoundRect(x - 7, y - h + 5, w, h, 6, 6);
-            g2.setColor(warnaTeks);
-            g2.setStroke(new BasicStroke(1.4f));
-            g2.drawRoundRect(x - 7, y - h + 5, w, h, 6, 6);
-            g2.drawString(teks, x, y);
-        } catch (Exception ignored) {
+    private void gambarLabelBobot(Graphics2D g2, Jalur j, int x, int y) {
+        KondisiJalan k = j.cekKondisi();
+        double normal = j.getWaktuNormal();
+        double aktif = modeTercepat ? normal * k.getPengaliMacet() : normal;
+        String kode = j.getKodeJalur();
+        String teks;
+        if (modeTercepat && k.getPengaliMacet() > 1.0) {
+            teks = String.format("%s: %.0f -> %.1f", kode, normal, aktif);
+        } else {
+            teks = String.format("%s: %.0f", kode, aktif);
         }
+
+        KondisiJalan kDominan = k;
+        String[] bagian = kode.split("-");
+        if (bagian.length == 2) {
+            String kodeBalik = bagian[1] + "-" + bagian[0];
+            try {
+                Jalur jb = peta.cariJalur(kodeBalik);
+                KondisiJalan kb = jb.cekKondisi();
+                double aktifBalik = modeTercepat ? jb.getWaktuNormal() * kb.getPengaliMacet() : jb.getWaktuNormal();
+                if (Math.abs(aktifBalik - aktif) > 0.05) {
+                    teks += String.format(" | %s: %.1f", kodeBalik, aktifBalik);
+                }
+                if (kb.getPengaliMacet() > kDominan.getPengaliMacet()) {
+                    kDominan = kb;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        Color warnaTeks;
+        if (kDominan == KondisiJalan.MACET) {
+            warnaTeks = new Color(185, 28, 28);
+        } else if (k == KondisiJalan.PADAT) {
+            warnaTeks = new Color(194, 65, 12);
+        } else if (k == KondisiJalan.RAMAI) {
+            warnaTeks = new Color(161, 98, 7);
+        } else {
+            warnaTeks = new Color(30, 64, 175);
+        }
+
+        FontMetrics fm = g2.getFontMetrics();
+        int w = fm.stringWidth(teks) + 12;
+        int h = fm.getHeight() + 4;
+        g2.setColor(new Color(255, 255, 255, 240));
+        g2.fillRoundRect(x - 6, y - h + 5, w, h, 6, 6);
+        g2.setColor(warnaTeks);
+        g2.setStroke(new BasicStroke(1.4f));
+        g2.drawRoundRect(x - 6, y - h + 5, w, h, 6, 6);
+        g2.drawString(teks, x, y);
     }
 
     private void gambarTeksBerlatar(Graphics2D g2, String teks, int x, int y) {
@@ -695,16 +886,15 @@ public class PanelPetaLive extends JPanel {
 
     private void gambarPerempatan(Graphics2D g2) {
         Color biruDongker = new Color(17, 42, 85);
-        g2.setFont(new Font("SansSerif", Font.BOLD, 15));
 
-        for (Map.Entry<String, Point2D.Double> entry : koordinatPerempatan.entrySet()) {
-            String kode = entry.getKey();
-            Point2D.Double p = entry.getValue();
+        for (Perempatan node : peta.getSemuaPerempatan().values()) {
+            String kode = node.getKode();
+            Point2D.Double p = dapatkanKoordinatAman(kode);
             double r = 17.0;
 
             if (kode.equals(kodeAsal)) {
-                g2.setColor(new Color(22, 163, 74));
-                g2.setStroke(new BasicStroke(3.0f));
+                g2.setColor(new Color(22, 163, 74, 180));
+                g2.setStroke(new BasicStroke(4.0f));
                 g2.draw(new Ellipse2D.Double(p.x - r - 4, p.y - r - 4, (r + 4) * 2, (r + 4) * 2));
             }
 
@@ -714,6 +904,7 @@ public class PanelPetaLive extends JPanel {
             g2.setStroke(new BasicStroke(2.0f));
             g2.draw(new Ellipse2D.Double(p.x - r, p.y - r, r * 2, r * 2));
 
+            g2.setFont(new Font("Segoe UI", Font.BOLD, 15));
             FontMetrics fm = g2.getFontMetrics();
             int tx = (int) (p.x - fm.stringWidth(kode) / 2.0);
             int ty = (int) (p.y + fm.getAscent() / 2.0 - 2);
@@ -721,28 +912,42 @@ public class PanelPetaLive extends JPanel {
         }
     }
 
-    private void gambarPinTujuanD(Graphics2D g2) {
-        Point2D.Double d = koordinatPerempatan.get(kodeTujuan);
-        if (d == null) {
-            return;
+    private void gambarPenandaAsalTujuan(Graphics2D g2) {
+        if (kodeAsal != null && peta.getSemuaPerempatan().containsKey(kodeAsal)) {
+            Point2D.Double a = dapatkanKoordinatAman(kodeAsal);
+            g2.setColor(new Color(22, 163, 74));
+            g2.fillRoundRect((int) a.x - 24, (int) a.y - 36, 48, 16, 6, 6);
+            g2.setColor(Color.WHITE);
+            g2.setFont(new Font("Segoe UI", Font.BOLD, 10));
+            g2.drawString("START", (int) a.x - 16, (int) a.y - 24);
         }
-        double px = d.x + 18;
-        double py = d.y - 24;
 
-        GeneralPath pin = new GeneralPath();
-        pin.moveTo(px, py + 16);
-        pin.curveTo(px - 12, py + 2, px - 12, py - 12, px, py - 12);
-        pin.curveTo(px + 12, py - 12, px + 12, py + 2, px, py + 16);
-        pin.closePath();
+        if (kodeTujuan != null && peta.getSemuaPerempatan().containsKey(kodeTujuan)) {
+            Point2D.Double d = dapatkanKoordinatAman(kodeTujuan);
+            double px = d.x + 18;
+            double py = d.y - 24;
 
-        g2.setColor(new Color(220, 38, 38));
-        g2.fill(pin);
-        g2.setColor(new Color(127, 29, 29));
-        g2.setStroke(new BasicStroke(1.3f));
-        g2.draw(pin);
+            GeneralPath pin = new GeneralPath();
+            pin.moveTo(px, py + 16);
+            pin.curveTo(px - 12, py + 2, px - 12, py - 12, px, py - 12);
+            pin.curveTo(px + 12, py - 12, px + 12, py + 2, px, py + 16);
+            pin.closePath();
 
-        g2.setColor(Color.WHITE);
-        g2.fill(new Ellipse2D.Double(px - 3.5, py - 5.5, 7, 7));
+            g2.setColor(new Color(220, 38, 38));
+            g2.fill(pin);
+            g2.setColor(new Color(127, 29, 29));
+            g2.setStroke(new BasicStroke(1.3f));
+            g2.draw(pin);
+
+            g2.setColor(Color.WHITE);
+            g2.fill(new Ellipse2D.Double(px - 3.5, py - 5.5, 7, 7));
+
+            g2.setColor(new Color(185, 28, 28));
+            g2.fillRoundRect((int) d.x - 24, (int) d.y + 20, 48, 16, 6, 6);
+            g2.setColor(Color.WHITE);
+            g2.setFont(new Font("Segoe UI", Font.BOLD, 10));
+            g2.drawString("FINISH", (int) d.x - 18, (int) d.y + 32);
+        }
     }
 
     private void gambarMobil(Graphics2D g2) {
@@ -812,7 +1017,7 @@ public class PanelPetaLive extends JPanel {
         g2.drawString("A", xSimbol - 4, y + 4);
         g2.setColor(new Color(30, 41, 59));
         g2.setFont(new Font("Segoe UI", Font.BOLD, 16));
-        g2.drawString("Titik Perempatan (A-E)", xTeks, y + 5);
+        g2.drawString("Titik Perempatan (Node)", xTeks, y + 5);
 
         y += spasi;
         GeneralPath pin = new GeneralPath();
@@ -825,7 +1030,7 @@ public class PanelPetaLive extends JPanel {
         g2.setColor(Color.WHITE);
         g2.fill(new Ellipse2D.Double(xSimbol - 2.5, y - 5, 5, 5));
         g2.setColor(new Color(30, 41, 59));
-        g2.drawString("Titik Tujuan (D)", xTeks, y + 5);
+        g2.drawString("Titik Tujuan (Finish)", xTeks, y + 5);
 
         y += spasi;
         for (int i = -12; i <= 4; i += 8) {

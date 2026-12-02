@@ -67,3 +67,17 @@ Seluruh perubahan hanya dilakukan pada package `app` tanpa mengubah nama package
 10. **Kenapa `KondisiJalan` memakai `enum` ber-parameter, bukan `String`/`int`?**
     - Menjamin *Type Safety* pada saat kompilasi dan melekatkan nilai `pengaliMacet` langsung pada setiap status tanpa `if-else` berulang.
     - **Lokasi Kode:** `src/model/KondisiJalan.java`.
+
+---
+
+## Pembaruan v2.0 (`rossi_role_v2`)
+1. **UI/UX Modern (Nimbus & Slate/Light-Dark Hybrid)**:
+   - Header bar `#0F172A` dengan badge `v2.0 Interactive`, indikator rute aktif dan total bobot real-time (`#38BDF8`), serta 3 tab utama: *Simulasi Live*, *Editor Peta (CRUD)*, dan *Dokumentasi & Arsitektur Kode*.
+   - Terintegrasi dengan `model.RiwayatPesan` (`PesanRambuFactory`) dan `app.PanelRiwayatPesan` untuk log kronologis terstruktur.
+2. **Dynamic Destinasi (Start & Finish Bebas)**:
+   - Menambahkan dropdown `Asal (Start)`, `Tujuan (Finish)`, dan tombol `Tukar` di panel kontrol `SimulasiRambuKota.java`.
+   - `PanelPetaLive.java` menandai node asal (`START` hijau) dan tujuan (`FINISH` pin merah) secara dinamis.
+   - `PanelInfoBobot.java` membandingkan mode *Tercepat* vs *Terpendek* beserta rincian segmen untuk pasangan asal-tujuan apa pun, dan menangani kasus asal sama dengan tujuan atau tidak ada rute secara elegan.
+3. **Dynamic CRUD Perempatan & Jalur + Auto-Pathfinding Dijkstra**:
+   - Menambahkan method CRUD aman pada `src/model/PetaKota.java`: `perbaruiPerempatan`, `hapusPerempatan`, `perbaruiJalur`, `hapusJalur`, dan `resetPeta` (tanpa import `javax.swing.*` / `java.awt.*`).
+   - Membuat `src/app/PanelEditorPeta.java` dengan form CRUD Perempatan & Jalur, fitur *"Klik di Peta untuk Ambil Koordinat"*, opsi *"Buat 2 Arah (Bolak-Balik)"*, pratinjau peta langsung, dan tombol `Reset ke Peta Default Malang`.

@@ -18,13 +18,23 @@ public class PesanPadat extends PesanRambu {
         super(kodeJalur, modeAlgoritma, rute);
     }
 
+    private boolean isModeTerpendek() {
+        return "TERPENDEK".equalsIgnoreCase(getModeAlgoritma());
+    }
+
     @Override
     public String getPesanTeks() {
+        if (isModeTerpendek()) {
+            return "<html><center>JALUR " + getKodeJalur() + " PADAT (" + getModeAlgoritma() + ")<br>RUTE TERPENDEK TETAP: " + formatRute() + "</center></html>";
+        }
         return "<html><center>JALUR " + getKodeJalur() + " PADAT (" + getModeAlgoritma() + ")<br>GUNAKAN ALTERNATIF: " + formatRute() + "</center></html>";
     }
 
     @Override
     public String getPesanTerminal() {
+        if (isModeTerpendek()) {
+            return "JALUR " + getKodeJalur() + " PADAT (" + getModeAlgoritma() + ") | RUTE TERPENDEK TETAP: " + formatRute();
+        }
         return "JALUR " + getKodeJalur() + " PADAT (" + getModeAlgoritma() + ") | ALTERNATIF: " + formatRute();
     }
 
@@ -45,6 +55,9 @@ public class PesanPadat extends PesanRambu {
 
     @Override
     public String getRekomendasiTindakan() {
+        if (isModeTerpendek()) {
+            return "Antrean kendaraan mendekati kapasitas maksimum. Rute terpendek tetap melewati jalur padat; kurangi kecepatan dan ikuti antrean.";
+        }
         return "Antrean kendaraan mendekati kapasitas maksimum. Disarankan memilih rute alternatif.";
     }
 }

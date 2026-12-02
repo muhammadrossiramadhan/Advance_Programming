@@ -1,13 +1,17 @@
 package app;
 
 import algoritma.PemilihJalur;
+import exception.SistemRambuException;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedList;
+import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JLabel;
@@ -23,13 +27,12 @@ import model.Perempatan;
 import model.PetaKota;
 
 public class PanelInfoBobot extends JPanel {
-    private static final String[] URUTAN_JALUR = {"A-B", "B-C", "C-D", "B-E", "E-D", "A-C"};
-
     private final DefaultTableModel modelTabel;
-    private final JLabel lblRuteUtama;
-    private final JLabel lblRuteBawah;
-    private final JLabel lblRuteAtas;
+    private final JLabel lblBaris1;
+    private final JLabel lblBaris2;
+    private final JLabel lblBaris3;
     private final JLabel lblAlasanDijkstra;
+    private final TitledBorder borderRute;
 
     public PanelInfoBobot() {
         setLayout(new BorderLayout());
@@ -56,24 +59,25 @@ public class PanelInfoBobot extends JPanel {
 
         JScrollPane spTabel = new JScrollPane(tabel);
         spTabel.setBorder(buatJudulBorder("Bobot Real-Time Semua Jalur"));
-        spTabel.setPreferredSize(new Dimension(420, 212));
+        spTabel.setPreferredSize(new Dimension(420, 210));
 
         JPanel pnlRute = new JPanel();
         pnlRute.setLayout(new BoxLayout(pnlRute, BoxLayout.Y_AXIS));
-        pnlRute.setBorder(buatJudulBorder("Perbandingan 3 Rute Kandidat (A -> D)"));
+        borderRute = buatJudulBorder("Perbandingan Rute Dinamis (A -> D)");
+        pnlRute.setBorder(borderRute);
         pnlRute.setBackground(Color.WHITE);
 
-        lblRuteUtama = buatLabelRute();
-        lblRuteBawah = buatLabelRute();
-        lblRuteAtas = buatLabelRute();
+        lblBaris1 = buatLabelRute();
+        lblBaris2 = buatLabelRute();
+        lblBaris3 = buatLabelRute();
         lblAlasanDijkstra = new JLabel("Mode: Jalur Tercepat");
         lblAlasanDijkstra.setFont(new Font("Segoe UI", Font.ITALIC, 14));
         lblAlasanDijkstra.setForeground(new Color(51, 65, 85));
         lblAlasanDijkstra.setBorder(BorderFactory.createEmptyBorder(6, 6, 4, 6));
 
-        pnlRute.add(lblRuteUtama);
-        pnlRute.add(lblRuteBawah);
-        pnlRute.add(lblRuteAtas);
+        pnlRute.add(lblBaris1);
+        pnlRute.add(lblBaris2);
+        pnlRute.add(lblBaris3);
         pnlRute.add(lblAlasanDijkstra);
 
         konten.add(pnlAmbang);
@@ -99,13 +103,13 @@ public class PanelInfoBobot extends JPanel {
 
     private JPanel buatPanelAmbangBatas() {
         JPanel pnl = new JPanel(new GridLayout(4, 1, 4, 4));
-        pnl.setBorder(buatJudulBorder("Panduan Ambang Batas (Kapasitas 100)"));
+        pnl.setBorder(buatJudulBorder("Panduan Ambang Batas (Kapasitas Dinamis)"));
         pnl.setBackground(Color.WHITE);
 
-        pnl.add(buatBadge("LANCAR", new Color(22, 163, 74), "0-49 mobil (<50%, 1.0x)"));
-        pnl.add(buatBadge("RAMAI", new Color(202, 138, 4), "50-74 mobil (50-74%, 1.5x, tetap jika lebih cepat)"));
-        pnl.add(buatBadge("PADAT", new Color(234, 88, 12), "75-99 mobil (75-99%, 2.0x, mulai alihkan rute)"));
-        pnl.add(buatBadge("MACET", new Color(220, 38, 38), ">=100 mobil (>=100%, 3.0x, wajib alihkan rute)"));
+        pnl.add(buatBadge("LANCAR", new Color(22, 163, 74), "<50% kapasitas (1.0x)"));
+        pnl.add(buatBadge("RAMAI", new Color(202, 138, 4), "50-74% kapasitas (1.5x, tetap jika lebih cepat)"));
+        pnl.add(buatBadge("PADAT", new Color(234, 88, 12), "75-99% kapasitas (2.0x, mulai alihkan rute)"));
+        pnl.add(buatBadge("MACET", new Color(220, 38, 38), ">=100% kapasitas (3.0x, wajib alihkan rute)"));
         return pnl;
     }
 
@@ -138,10 +142,6 @@ public class PanelInfoBobot extends JPanel {
         return lbl;
     }
 
-    public void perbaruiData(PetaKota peta, boolean modeTercepat, LinkedList<Perempatan> ruteTerpilih) {
-        perbaruiData(peta, "A", "D", null, null, modeTercepat, ruteTerpilih, null);
-    }
-
     public void perbaruiData(
             PetaKota peta,
             String kodeAsal,
@@ -152,77 +152,100 @@ public class PanelInfoBobot extends JPanel {
             LinkedList<Perempatan> ruteTerpilih,
             String pesanError) {
         modelTabel.setRowCount(0);
-        for (Jalur j : peta.getSemuaJalur().values()) {
-            KondisiJalan k = j.cekKondisi();
-            double bobot = modeTercepat ? j.getWaktuNormal() * k.getPengaliMacet() : j.getWaktuNormal();
-            modelTabel.addRow(new Object[]{
-                j.getKodeJalur(),
-                j.getJumlahKendaraan() + "/" + j.getKapasitasMaksimal(),
-                k.name(),
-                k.getPengaliMacet() + "x",
-                String.format("%.1f", bobot)
-            });
+        List<String> semuaKodeJalur = new ArrayList<>(peta.getSemuaJalur().keySet());
+        Collections.sort(semuaKodeJalur);
+
+        for (String kode : semuaKodeJalur) {
+            try {
+                Jalur j = peta.cariJalur(kode);
+                KondisiJalan k = j.cekKondisi();
+                double bobot = modeTercepat ? j.getWaktuNormal() * k.getPengaliMacet() : j.getWaktuNormal();
+                modelTabel.addRow(new Object[]{
+                    kode,
+                    j.getJumlahKendaraan() + "/" + j.getKapasitasMaksimal(),
+                    k.name(),
+                    k.getPengaliMacet() + "x",
+                    String.format("%.1f", bobot)
+                });
+            } catch (Exception ignored) {
+            }
         }
 
+        borderRute.setTitle("Perbandingan Rute (" + kodeAsal + " -> " + kodeTujuan + ")");
+
         if (pesanError != null && !pesanError.isEmpty()) {
-            lblRuteUtama.setText(kodeAsal + " -> " + kodeTujuan + " : " + pesanError);
-            lblRuteUtama.setBackground(new Color(254, 226, 226));
-            lblRuteUtama.setForeground(new Color(185, 28, 28));
-            lblRuteUtama.setFont(new Font("Segoe UI", Font.BOLD, 15));
-
-            lblRuteBawah.setText("Pilih kombinasi Asal dan Tujuan yang berbeda.");
-            lblRuteBawah.setBackground(Color.WHITE);
-            lblRuteBawah.setForeground(new Color(100, 116, 139));
-            lblRuteBawah.setFont(new Font("Segoe UI", Font.PLAIN, 15));
-
-            lblRuteAtas.setText("Status Rute: Tidak Tersedia");
-            lblRuteAtas.setBackground(Color.WHITE);
-            lblRuteAtas.setForeground(new Color(100, 116, 139));
-            lblRuteAtas.setFont(new Font("Segoe UI", Font.PLAIN, 15));
-
-            lblAlasanDijkstra.setText("Perhatian: " + pesanError);
+            aturLabelPeringatan(lblBaris1, "Peringatan: " + pesanError);
+            aturLabelBiasa(lblBaris2, "Rute Terpilih: -");
+            aturLabelBiasa(lblBaris3, "Ubah Asal/Tujuan atau tambahkan jalur di Tab Editor Peta.");
+            lblAlasanDijkstra.setText("Dijkstra tidak menemukan rute valid untuk pasangan ini.");
+            repaint();
             return;
         }
 
-        if ("A".equals(kodeAsal) && "D".equals(kodeTujuan)) {
-            double bobotUtama = hitungTotalRute(peta, modeTercepat, "A-B", "B-C", "C-D");
-            double bobotBawah = hitungTotalRute(peta, modeTercepat, "A-B", "B-E", "E-D");
-            double bobotAtas = hitungTotalRute(peta, modeTercepat, "A-C", "C-D");
+        boolean petaDefaultAd = "A".equals(kodeAsal)
+                && "D".equals(kodeTujuan)
+                && peta.getSemuaJalur().containsKey("A-B")
+                && peta.getSemuaJalur().containsKey("B-C")
+                && peta.getSemuaJalur().containsKey("C-D")
+                && peta.getSemuaJalur().containsKey("B-E")
+                && peta.getSemuaJalur().containsKey("E-D")
+                && peta.getSemuaJalur().containsKey("A-C")
+                && peta.getSemuaPerempatan().size() == 5;
+
+        if (petaDefaultAd) {
+            double bobotUtama = hitungTotalKode(peta, modeTercepat, "A-B", "B-C", "C-D");
+            double bobotBawah = hitungTotalKode(peta, modeTercepat, "A-B", "B-E", "E-D");
+            double bobotAtas = hitungTotalKode(peta, modeTercepat, "A-C", "C-D");
 
             String ruteTeks = formatRute(ruteTerpilih);
-            aturLabelKandidat(lblRuteUtama, "Utama (A -> B -> C -> D)", bobotUtama, "A -> B -> C -> D".equals(ruteTeks));
-            aturLabelKandidat(lblRuteBawah, "Alt. Bawah (A -> B -> E -> D)", bobotBawah, "A -> B -> E -> D".equals(ruteTeks));
-            aturLabelKandidat(lblRuteAtas, "Alt. Atas (A -> C -> D)", bobotAtas, "A -> C -> D".equals(ruteTeks));
+            aturLabelKandidat(lblBaris1, "Utama (A -> B -> C -> D)", bobotUtama, "A -> B -> C -> D".equals(ruteTeks));
+            aturLabelKandidat(lblBaris2, "Alt. Bawah (A -> B -> E -> D)", bobotBawah, "A -> B -> E -> D".equals(ruteTeks));
+            aturLabelKandidat(lblBaris3, "Alt. Atas (A -> C -> D)", bobotAtas, "A -> C -> D".equals(ruteTeks));
         } else {
-            LinkedList<Perempatan> ruteCepat = ruteTerpilih;
-            LinkedList<Perempatan> rutePendek = ruteTerpilih;
             try {
-                if (pencariTercepat != null) {
-                    ruteCepat = pencariTercepat.cariRute(peta, kodeAsal, kodeTujuan);
-                }
-                if (pencariTerpendek != null) {
-                    rutePendek = pencariTerpendek.cariRute(peta, kodeAsal, kodeTujuan);
-                }
-            } catch (Exception ignored) {
+                LinkedList<Perempatan> ruteCepat = pencariTercepat.cariRute(peta, kodeAsal, kodeTujuan);
+                LinkedList<Perempatan> rutePendek = pencariTerpendek.cariRute(peta, kodeAsal, kodeTujuan);
+                double totalCepat = hitungTotalRute(peta, ruteCepat, true);
+                double totalPendek = hitungTotalRute(peta, rutePendek, false);
+
+                aturLabelKandidat(
+                    lblBaris1,
+                    "Mode Tercepat: " + formatRute(ruteCepat),
+                    totalCepat,
+                    modeTercepat
+                );
+                aturLabelKandidat(
+                    lblBaris2,
+                    "Mode Terpendek: " + formatRute(rutePendek),
+                    totalPendek,
+                    !modeTercepat
+                );
+                aturLabelBiasa(lblBaris3, "Rincian: " + formatRincianSegmen(peta, ruteTerpilih, modeTercepat));
+            } catch (SistemRambuException ex) {
+                aturLabelPeringatan(lblBaris1, ex.getMessage());
+                aturLabelBiasa(lblBaris2, "-");
+                aturLabelBiasa(lblBaris3, "-");
             }
-
-            double bobotCepat = hitungBobotDaftarRute(peta, true, ruteCepat);
-            double bobotPendek = hitungBobotDaftarRute(peta, false, rutePendek);
-
-            aturLabelKandidat(lblRuteUtama, "Tercepat (" + formatRute(ruteCepat) + ")", bobotCepat, modeTercepat);
-            aturLabelKandidat(lblRuteBawah, "Terpendek (" + formatRute(rutePendek) + ")", bobotPendek, !modeTercepat);
-
-            lblRuteAtas.setText("Segmen Aktif: " + formatRincianSegmen(peta, modeTercepat, ruteTerpilih));
-            lblRuteAtas.setBackground(new Color(248, 250, 252));
-            lblRuteAtas.setForeground(new Color(30, 41, 59));
-            lblRuteAtas.setFont(new Font("Segoe UI", Font.PLAIN, 14));
         }
 
         String mode = modeTercepat ? "Jalur Tercepat (Waktu x Pengali)" : "Jalur Terpendek (Waktu Normal)";
-        lblAlasanDijkstra.setText("Dijkstra [" + mode + "] memilih bobot terkecil (" + kodeAsal + " -> " + kodeTujuan + ").");
+        lblAlasanDijkstra.setText("Dijkstra [" + mode + "] memilih total bobot terkecil.");
+        repaint();
     }
 
-    private double hitungBobotDaftarRute(PetaKota peta, boolean modeTercepat, LinkedList<Perempatan> rute) {
+    private double hitungTotalKode(PetaKota peta, boolean modeTercepat, String... kodeJalur) {
+        double total = 0.0;
+        for (String kode : kodeJalur) {
+            try {
+                Jalur j = peta.cariJalur(kode);
+                total += modeTercepat ? j.getWaktuNormal() * j.cekKondisi().getPengaliMacet() : j.getWaktuNormal();
+            } catch (Exception ignored) {
+            }
+        }
+        return total;
+    }
+
+    public static double hitungTotalRute(PetaKota peta, LinkedList<Perempatan> rute, boolean modeTercepat) {
         if (rute == null || rute.size() < 2) {
             return 0.0;
         }
@@ -238,7 +261,7 @@ public class PanelInfoBobot extends JPanel {
         return total;
     }
 
-    private String formatRincianSegmen(PetaKota peta, boolean modeTercepat, LinkedList<Perempatan> rute) {
+    private String formatRincianSegmen(PetaKota peta, LinkedList<Perempatan> rute, boolean modeTercepat) {
         if (rute == null || rute.size() < 2) {
             return "-";
         }
@@ -249,26 +272,13 @@ public class PanelInfoBobot extends JPanel {
                 Jalur j = peta.cariJalur(kode);
                 double w = modeTercepat ? j.getWaktuNormal() * j.cekKondisi().getPengaliMacet() : j.getWaktuNormal();
                 sb.append(kode).append(" (").append(String.format("%.1f", w)).append(")");
+                if (i < rute.size() - 2) {
+                    sb.append(" + ");
+                }
             } catch (Exception ignored) {
-                sb.append(kode);
-            }
-            if (i < rute.size() - 2) {
-                sb.append(" + ");
             }
         }
         return sb.toString();
-    }
-
-    private double hitungTotalRute(PetaKota peta, boolean modeTercepat, String... kodeJalur) {
-        double total = 0.0;
-        for (String kode : kodeJalur) {
-            try {
-                Jalur j = peta.cariJalur(kode);
-                total += modeTercepat ? j.getWaktuNormal() * j.cekKondisi().getPengaliMacet() : j.getWaktuNormal();
-            } catch (Exception ignored) {
-            }
-        }
-        return total;
     }
 
     private void aturLabelKandidat(JLabel lbl, String namaRute, double total, boolean terpilih) {
@@ -283,6 +293,20 @@ public class PanelInfoBobot extends JPanel {
             lbl.setForeground(new Color(51, 65, 85));
             lbl.setFont(new Font("Segoe UI", Font.PLAIN, 15));
         }
+    }
+
+    private void aturLabelPeringatan(JLabel lbl, String teks) {
+        lbl.setText(teks);
+        lbl.setBackground(new Color(254, 226, 226));
+        lbl.setForeground(new Color(153, 27, 27));
+        lbl.setFont(new Font("Segoe UI", Font.BOLD, 14));
+    }
+
+    private void aturLabelBiasa(JLabel lbl, String teks) {
+        lbl.setText(teks);
+        lbl.setBackground(Color.WHITE);
+        lbl.setForeground(new Color(51, 65, 85));
+        lbl.setFont(new Font("Segoe UI", Font.PLAIN, 14));
     }
 
     private String formatRute(LinkedList<Perempatan> rute) {
