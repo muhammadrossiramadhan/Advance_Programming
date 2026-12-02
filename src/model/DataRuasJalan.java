@@ -2,10 +2,6 @@ package model;
 
 import exception.DataTidakValidException;
 
-/**
- * Penyedia dummy data ruas jalan, perempatan, dan skenario pengujian kepadatan
- * untuk simulasi jaringan jalan perkotaan (Role 3: System Analyst & Data Engineer).
- */
 public final class DataRuasJalan {
     public static final String[] URUTAN_KODE_JALUR = {
         "A-B", "B-C", "C-D", "B-E", "E-D", "A-C"
@@ -17,18 +13,12 @@ public final class DataRuasJalan {
     private DataRuasJalan() {
     }
 
-    /**
-     * Membuat instance PetaKota baru yang sudah terisi data dummy default.
-     */
     public static PetaKota buatPetaDefault() throws DataTidakValidException {
         PetaKota peta = new PetaKota();
         isiPetaDefault(peta);
         return peta;
     }
 
-    /**
-     * Mengisi objek PetaKota dengan 5 perempatan (A-E) dan 6 ruas jalan terarah.
-     */
     public static void isiPetaDefault(PetaKota peta) throws DataTidakValidException {
         if (peta == null) {
             throw new DataTidakValidException("Objek PetaKota tidak boleh null saat inisialisasi data!");
@@ -52,11 +42,15 @@ public final class DataRuasJalan {
         peta.tambahJalur(new Jalur("B-E", b, e, 5.0, KAPASITAS_DEFAULT));
         peta.tambahJalur(new Jalur("E-D", e, d, 4.0, KAPASITAS_DEFAULT));
         peta.tambahJalur(new Jalur("A-C", a, c, 11.0, KAPASITAS_DEFAULT));
+
+        peta.tambahJalur(new Jalur("B-A", b, a, 3.0, KAPASITAS_DEFAULT));
+        peta.tambahJalur(new Jalur("C-B", c, b, 4.0, KAPASITAS_DEFAULT));
+        peta.tambahJalur(new Jalur("D-C", d, c, 2.0, KAPASITAS_DEFAULT));
+        peta.tambahJalur(new Jalur("E-B", e, b, 5.0, KAPASITAS_DEFAULT));
+        peta.tambahJalur(new Jalur("D-E", d, e, 4.0, KAPASITAS_DEFAULT));
+        peta.tambahJalur(new Jalur("C-A", c, a, 11.0, KAPASITAS_DEFAULT));
     }
 
-    /**
-     * Mengatur semua ruas jalan ke kondisi lancar default (20 kendaraan).
-     */
     public static void terapkanSkenarioSemuaLancar(PetaKota peta) throws DataTidakValidException {
         if (peta == null) {
             throw new DataTidakValidException("Objek PetaKota tidak boleh null!");
@@ -66,9 +60,6 @@ public final class DataRuasJalan {
         }
     }
 
-    /**
-     * Menerapkan skenario uji pada satu ruas jalan target sementara ruas lain diset lancar.
-     */
     public static void terapkanSkenarioKepadatan(PetaKota peta, String kodeJalurTarget, int jumlahKendaraan)
             throws DataTidakValidException {
         terapkanSkenarioSemuaLancar(peta);
@@ -76,22 +67,16 @@ public final class DataRuasJalan {
         target.setJumlahKendaraan(jumlahKendaraan);
     }
 
-    /**
-     * Skenario uji jam sibuk: beberapa ruas utama mengalami peningkatan volume secara bersamaan.
-     */
     public static void terapkanSkenarioJamSibuk(PetaKota peta) throws DataTidakValidException {
         terapkanSkenarioSemuaLancar(peta);
-        peta.cariJalur("A-B").setJumlahKendaraan(65);  // RAMAI (65%)
-        peta.cariJalur("B-C").setJumlahKendaraan(115); // MACET (115%)
-        peta.cariJalur("C-D").setJumlahKendaraan(80);  // PADAT (80%)
-        peta.cariJalur("B-E").setJumlahKendaraan(40);  // LANCAR (40%)
-        peta.cariJalur("E-D").setJumlahKendaraan(35);  // LANCAR (35%)
-        peta.cariJalur("A-C").setJumlahKendaraan(30);  // LANCAR (30%)
+        peta.cariJalur("A-B").setJumlahKendaraan(65);
+        peta.cariJalur("B-C").setJumlahKendaraan(115);
+        peta.cariJalur("C-D").setJumlahKendaraan(80);
+        peta.cariJalur("B-E").setJumlahKendaraan(40);
+        peta.cariJalur("E-D").setJumlahKendaraan(35);
+        peta.cariJalur("A-C").setJumlahKendaraan(30);
     }
 
-    /**
-     * Menghasilkan tabel ringkasan teks kondisi seluruh ruas jalan beserta rasio dan bobot efektifnya.
-     */
     public static String formatRingkasanDataJalan(PetaKota peta) throws DataTidakValidException {
         if (peta == null) {
             throw new DataTidakValidException("Objek PetaKota tidak boleh null!");

@@ -43,13 +43,18 @@ import model.RiwayatPesan;
 public class SimulasiRambuKota extends JFrame {
     private final PetaKota peta;
     private PemilihJalur pencariJalur;
+    private final PemilihJalur pencariTercepat = new PemilihJalurTercepat();
+    private final PemilihJalur pencariTerpendek = new PemilihJalurTerpendek();
     private final RiwayatPesan riwayatPesan;
 
     private final JComboBox<String> cbJalur;
+    private final JComboBox<String> cbAsal;
+    private final JComboBox<String> cbTujuan;
     private final JTextField tfJumlahKendaraan;
     private final JRadioButton rbTercepat;
     private final JRadioButton rbTerpendek;
     private final JCheckBox chkKameraIkuti;
+    private boolean sedangSinkronRute = false;
 
     private final PanelPetaLive panelPetaLive;
     private final PanelPovPengendara panelPovPengendara;
@@ -86,7 +91,9 @@ public class SimulasiRambuKota extends JFrame {
         lblPilihJalur.setFont(fontLabel);
         pnlInput.add(lblPilihJalur);
 
-        cbJalur = new JComboBox<>(new String[]{"B-C", "A-B", "B-E", "E-D", "C-D", "A-C"});
+        cbJalur = new JComboBox<>(new String[]{
+            "B-C", "C-B", "A-B", "B-A", "B-E", "E-B", "E-D", "D-E", "C-D", "D-C", "A-C", "C-A"
+        });
         cbJalur.setSelectedItem("B-C");
         cbJalur.setFont(fontKontrol);
         pnlInput.add(cbJalur);
@@ -125,6 +132,28 @@ public class SimulasiRambuKota extends JFrame {
         bgMode.add(rbTerpendek);
         pnlMode.add(rbTercepat);
         pnlMode.add(rbTerpendek);
+
+        JLabel lblAsal = new JLabel("   Asal:");
+        lblAsal.setFont(fontLabel);
+        pnlMode.add(lblAsal);
+
+        cbAsal = new JComboBox<>(new String[]{"A", "B", "C", "D", "E"});
+        cbAsal.setSelectedItem("A");
+        cbAsal.setFont(fontKontrol);
+        pnlMode.add(cbAsal);
+
+        JLabel lblTujuan = new JLabel("Tujuan:");
+        lblTujuan.setFont(fontLabel);
+        pnlMode.add(lblTujuan);
+
+        cbTujuan = new JComboBox<>(new String[]{"A", "B", "C", "D", "E"});
+        cbTujuan.setSelectedItem("D");
+        cbTujuan.setFont(fontKontrol);
+        pnlMode.add(cbTujuan);
+
+        JButton btnTukar = new JButton("Tukar");
+        btnTukar.setFont(fontKontrol);
+        pnlMode.add(btnTukar);
 
         JPanel pnlPreset = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
         JLabel lblPreset = new JLabel("Preset Skenario:");
@@ -190,14 +219,33 @@ public class SimulasiRambuKota extends JFrame {
         btnResetMobil.addActionListener(e -> panelPetaLive.resetMobil());
         chkKameraIkuti.addActionListener(e -> panelPetaLive.setKameraIkutiMobil(chkKameraIkuti.isSelected()));
         rbTercepat.addActionListener(e -> {
-            pencariJalur = new PemilihJalurTercepat();
+            pencariJalur = pencariTercepat;
             panelPetaLive.setModeTercepat(true);
             perbaruiTampilanRuteSaja(true);
         });
         rbTerpendek.addActionListener(e -> {
-            pencariJalur = new PemilihJalurTerpendek();
+            pencariJalur = pencariTerpendek;
             panelPetaLive.setModeTercepat(false);
             perbaruiTampilanRuteSaja(true);
+        });
+        cbAsal.addActionListener(e -> {
+            if (!sedangSinkronRute) {
+                perbaruiTampilanRuteSaja(false);
+            }
+        });
+        cbTujuan.addActionListener(e -> {
+            if (!sedangSinkronRute) {
+                perbaruiTampilanRuteSaja(false);
+            }
+        });
+        btnTukar.addActionListener(e -> {
+            sedangSinkronRute = true;
+            Object asalLama = cbAsal.getSelectedItem();
+            Object tujuanLama = cbTujuan.getSelectedItem();
+            cbAsal.setSelectedItem(tujuanLama);
+            cbTujuan.setSelectedItem(asalLama);
+            sedangSinkronRute = false;
+            perbaruiTampilanRuteSaja(false);
         });
 
         btnTesLancar.addActionListener(e -> terapkanPreset("B-C", 20, true));
@@ -272,7 +320,20 @@ public class SimulasiRambuKota extends JFrame {
         }
     }
 
+    private String ambilKodeAsal() {
+        Object item = cbAsal.getSelectedItem();
+        return item != null ? item.toString() : "A";
+    }
+
+    private String ambilKodeTujuan() {
+        Object item = cbTujuan.getSelectedItem();
+        return item != null ? item.toString() : "D";
+    }
+
     private void eksekusiSimulasi() {
+        String asal = ambilKodeAsal();
+        String tujuan = ambilKodeTujuan();
+        panelPetaLive.setAsalTujuan(asal, tujuan);
         try {
             String kodeJalur = (String) cbJalur.getSelectedItem();
             int jumlah = Integer.parseInt(tfJumlahKendaraan.getText().trim());
@@ -280,10 +341,24 @@ public class SimulasiRambuKota extends JFrame {
             Jalur jalurDipilih = peta.cariJalur(kodeJalur);
             jalurDipilih.setJumlahKendaraan(jumlah);
 
+            if (asal.equals(tujuan)) {
+                panelPetaLive.setRuteAktif(new LinkedList<>());
+                panelInfoBobot.perbaruiData(
+                    peta, asal, tujuan, pencariTercepat, pencariTerpendek,
+                    rbTercepat.isSelected(), null, "Asal dan Tujuan tidak boleh sama."
+                );
+                pesanRambuAktif = "ASAL & TUJUAN SAMA (" + asal + ")";
+                warnaRambuAktif = new Color(180, 83, 9);
+                return;
+            }
+
             KondisiJalan kondisi = jalurDipilih.cekKondisi();
-            LinkedList<Perempatan> rute = pencariJalur.cariRute(peta, "A", "D");
+            LinkedList<Perempatan> rute = pencariJalur.cariRute(peta, asal, tujuan);
             panelPetaLive.setRuteAktif(rute);
-            panelInfoBobot.perbaruiData(peta, rbTercepat.isSelected(), rute);
+            panelInfoBobot.perbaruiData(
+                peta, asal, tujuan, pencariTercepat, pencariTerpendek,
+                rbTercepat.isSelected(), rute, null
+            );
             perbaruiVisualRambu(kondisi, kodeJalur, rute);
         } catch (NumberFormatException ex) {
             JOptionPane.showMessageDialog(
@@ -300,6 +375,11 @@ public class SimulasiRambuKota extends JFrame {
                 JOptionPane.WARNING_MESSAGE
             );
         } catch (RuteTidakDitemukanException ex) {
+            panelPetaLive.setRuteAktif(new LinkedList<>());
+            panelInfoBobot.perbaruiData(
+                peta, asal, tujuan, pencariTercepat, pencariTerpendek,
+                rbTercepat.isSelected(), null, ex.getMessage()
+            );
             pesanRambuAktif = "RUTE TIDAK DITEMUKAN";
             warnaRambuAktif = new Color(185, 28, 28);
             JOptionPane.showMessageDialog(
@@ -309,6 +389,11 @@ public class SimulasiRambuKota extends JFrame {
                 JOptionPane.WARNING_MESSAGE
             );
         } catch (SistemRambuException ex) {
+            panelPetaLive.setRuteAktif(new LinkedList<>());
+            panelInfoBobot.perbaruiData(
+                peta, asal, tujuan, pencariTercepat, pencariTerpendek,
+                rbTercepat.isSelected(), null, ex.getMessage()
+            );
             JOptionPane.showMessageDialog(
                 this,
                 ex.getMessage(),
@@ -319,10 +404,26 @@ public class SimulasiRambuKota extends JFrame {
     }
 
     private void perbaruiTampilanRuteSaja(boolean tampilkanDialogError) {
+        String asal = ambilKodeAsal();
+        String tujuan = ambilKodeTujuan();
+        panelPetaLive.setAsalTujuan(asal, tujuan);
+        if (asal.equals(tujuan)) {
+            panelPetaLive.setRuteAktif(new LinkedList<>());
+            panelInfoBobot.perbaruiData(
+                peta, asal, tujuan, pencariTercepat, pencariTerpendek,
+                rbTercepat.isSelected(), null, "Asal dan Tujuan tidak boleh sama."
+            );
+            pesanRambuAktif = "ASAL & TUJUAN SAMA (" + asal + ")";
+            warnaRambuAktif = new Color(180, 83, 9);
+            return;
+        }
         try {
-            LinkedList<Perempatan> rute = pencariJalur.cariRute(peta, "A", "D");
+            LinkedList<Perempatan> rute = pencariJalur.cariRute(peta, asal, tujuan);
             panelPetaLive.setRuteAktif(rute);
-            panelInfoBobot.perbaruiData(peta, rbTercepat.isSelected(), rute);
+            panelInfoBobot.perbaruiData(
+                peta, asal, tujuan, pencariTercepat, pencariTerpendek,
+                rbTercepat.isSelected(), rute, null
+            );
             String mode = rbTercepat.isSelected() ? "TERCEPAT" : "TERPENDEK";
             String kodeJalur = (String) cbJalur.getSelectedItem();
             if (kodeJalur != null) {
@@ -335,12 +436,22 @@ public class SimulasiRambuKota extends JFrame {
                 warnaRambuAktif = new Color(37, 99, 235);
             }
         } catch (RuteTidakDitemukanException ex) {
+            panelPetaLive.setRuteAktif(new LinkedList<>());
+            panelInfoBobot.perbaruiData(
+                peta, asal, tujuan, pencariTercepat, pencariTerpendek,
+                rbTercepat.isSelected(), null, ex.getMessage()
+            );
             pesanRambuAktif = "RUTE TIDAK TERSEDIA";
             warnaRambuAktif = new Color(185, 28, 28);
             if (tampilkanDialogError) {
                 JOptionPane.showMessageDialog(this, ex.getMessage(), "Rute Tidak Ditemukan", JOptionPane.WARNING_MESSAGE);
             }
         } catch (SistemRambuException ex) {
+            panelPetaLive.setRuteAktif(new LinkedList<>());
+            panelInfoBobot.perbaruiData(
+                peta, asal, tujuan, pencariTercepat, pencariTerpendek,
+                rbTercepat.isSelected(), null, ex.getMessage()
+            );
             pesanRambuAktif = "KESALAHAN DATA PETA";
             warnaRambuAktif = new Color(185, 28, 28);
             if (tampilkanDialogError) {

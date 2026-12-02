@@ -269,14 +269,14 @@ public class PanelPovPengendara extends JPanel {
 
         int infoX = w / 2 + 34;
         if (infoX < w - 120) {
-            int teksY = dashY + Math.max(24, tinggiDash / 2 - 18);
+            int teksY = dashY + Math.max(18, tinggiDash / 2 - 24);
             g2.setColor(new Color(226, 232, 240));
             g2.setFont(new Font("Segoe UI", Font.BOLD, 15));
             g2.drawString("Jalur: " + jalurAktif, infoX, teksY);
             g2.setColor(new Color(148, 163, 184));
-            g2.drawString("Arah:", infoX, teksY + 22);
+            g2.drawString("Arah:", infoX, teksY + 20);
             g2.setColor(new Color(250, 204, 21));
-            g2.drawString(arahBerikutnya, infoX, teksY + 42);
+            g2.drawString(arahBerikutnya, infoX, teksY + 38);
         }
     }
 }
