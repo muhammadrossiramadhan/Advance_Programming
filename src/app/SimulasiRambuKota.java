@@ -32,6 +32,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.UIManager;
 import javax.swing.border.TitledBorder;
+import model.DataRuasJalan;
 import model.Jalur;
 import model.KondisiJalan;
 import model.Perempatan;
@@ -167,7 +168,7 @@ public class SimulasiRambuKota extends JFrame {
         lblJumlah.setFont(fontLabel);
         pnlInput.add(lblJumlah);
 
-        tfJumlahKendaraan = new JTextField("120", 6);
+        tfJumlahKendaraan = new JTextField(String.valueOf(DataRuasJalan.KENDARAAN_NORMAL_DEFAULT), 6);
         tfJumlahKendaraan.setFont(fontKontrol);
         pnlInput.add(tfJumlahKendaraan);
 
@@ -244,6 +245,7 @@ public class SimulasiRambuKota extends JFrame {
                 cbAsal.setSelectedItem("A");
                 cbTujuan.setSelectedItem("D");
                 cbJalur.setSelectedItem("B-C");
+                tfJumlahKendaraan.setText(String.valueOf(DataRuasJalan.KENDARAAN_NORMAL_DEFAULT));
                 hitungDanTampilkanRute();
                 panelPetaLive.resetMobil();
                 catatLogSistem("Peta dikembalikan ke default Kota Malang (A-E, 6 jalur)");
@@ -371,24 +373,8 @@ public class SimulasiRambuKota extends JFrame {
 
     private void inisialisasiDataPeta() {
         try {
-            Perempatan a = new Perempatan("A", "Jl. Merdeka");
-            Perempatan b = new Perempatan("B", "Jl. Braga");
-            Perempatan c = new Perempatan("C", "Jl. Asia Afrika");
-            Perempatan d = new Perempatan("D", "Jl. Dago");
-            Perempatan e = new Perempatan("E", "Jl. Riau");
-
-            peta.tambahPerempatan(a);
-            peta.tambahPerempatan(b);
-            peta.tambahPerempatan(c);
-            peta.tambahPerempatan(d);
-            peta.tambahPerempatan(e);
-
-            peta.tambahJalur(new Jalur("A-B", a, b, 3, 100));
-            peta.tambahJalur(new Jalur("B-C", b, c, 4, 100));
-            peta.tambahJalur(new Jalur("C-D", c, d, 2, 100));
-            peta.tambahJalur(new Jalur("B-E", b, e, 5, 100));
-            peta.tambahJalur(new Jalur("E-D", e, d, 4, 100));
-            peta.tambahJalur(new Jalur("A-C", a, c, 11, 100));
+            DataRuasJalan.isiPetaDefault(peta);
+            DataRuasJalan.terapkanSkenarioSemuaLancar(peta);
         } catch (DataTidakValidException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Kesalahan Inisialisasi", JOptionPane.ERROR_MESSAGE);
         }
@@ -442,7 +428,7 @@ public class SimulasiRambuKota extends JFrame {
                 return;
             }
             for (Jalur j : peta.getSemuaJalur().values()) {
-                j.setJumlahKendaraan(20);
+                j.setJumlahKendaraan(DataRuasJalan.KENDARAAN_NORMAL_DEFAULT);
             }
             if (!semuaLancar) {
                 peta.cariJalur(kodeTarget).setJumlahKendaraan(jumlahTarget);
@@ -586,20 +572,46 @@ public class SimulasiRambuKota extends JFrame {
 
     private void catatLogSistem(String catatan) {
         try {
-            LinkedList<Perempatan> dummyRute = new LinkedList<>();
-            String asal = (String) cbAsal.getSelectedItem();
-            if (asal != null && peta.getSemuaPerempatan().containsKey(asal)) {
-                dummyRute.add(peta.cariPerempatan(asal));
-            } else {
-                dummyRute.add(new Perempatan("SYS", "Sistem Peta"));
-            }
-            PesanRambu pesan = PesanRambuFactory.buatPesan(
-                KondisiJalan.LANCAR,
-                catatan,
-                rbTercepat.isSelected() ? "TERCEPAT" : "TERPENDEK",
-                dummyRute
-            );
-            riwayatPesan.catat(pesan);
+            String catatanAman = (catatan == null || catatan.trim().isEmpty())
+                ? "Pembaruan struktur peta kota."
+                : catatan.trim();
+            LinkedList<Perempatan> ruteSistem = new LinkedList<>();
+            ruteSistem.add(new Perempatan("SYS", "Sistem Peta"));
+
+            PesanRambu pesanSistem = new PesanRambu("SISTEM PETA", "EDITOR PETA", ruteSistem) {
+                private final Color warnaNetral = new Color(100, 116, 139);
+
+                @Override
+                public String getPesanTeks() {
+                    return "<html><center>INFO SISTEM (" + getModeAlgoritma() + ")<br>" + catatanAman + "</center></html>";
+                }
+
+                @Override
+                public String getPesanTerminal() {
+                    return "INFO SISTEM (" + getModeAlgoritma() + ") | " + catatanAman;
+                }
+
+                @Override
+                public Color getWarnaLampu() {
+                    return warnaNetral;
+                }
+
+                @Override
+                public String getKodeWarnaHex() {
+                    return "#64748B";
+                }
+
+                @Override
+                public String getTingkatUrgensi() {
+                    return "INFO SISTEM";
+                }
+
+                @Override
+                public String getRekomendasiTindakan() {
+                    return catatanAman;
+                }
+            };
+            riwayatPesan.catat(pesanSistem);
             panelRiwayatPesan.perbaruiTampilan(riwayatPesan);
         } catch (SistemRambuException ignored) {
         }

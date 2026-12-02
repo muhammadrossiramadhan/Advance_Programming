@@ -18,13 +18,23 @@ public class PesanMacet extends PesanRambu {
         super(kodeJalur, modeAlgoritma, rute);
     }
 
+    private boolean isModeTerpendek() {
+        return "TERPENDEK".equalsIgnoreCase(getModeAlgoritma());
+    }
+
     @Override
     public String getPesanTeks() {
+        if (isModeTerpendek()) {
+            return "<html><center>JALUR " + getKodeJalur() + " MACET! (" + getModeAlgoritma() + ")<br>RUTE TERPENDEK TETAP: " + formatRute() + "</center></html>";
+        }
         return "<html><center>JALUR " + getKodeJalur() + " MACET! (" + getModeAlgoritma() + ")<br>PENGALIHAN RUTE: " + formatRute() + "</center></html>";
     }
 
     @Override
     public String getPesanTerminal() {
+        if (isModeTerpendek()) {
+            return "JALUR " + getKodeJalur() + " MACET! (" + getModeAlgoritma() + ") | RUTE TERPENDEK TETAP: " + formatRute();
+        }
         return "JALUR " + getKodeJalur() + " MACET! (" + getModeAlgoritma() + ") | PENGALIHAN RUTE: " + formatRute();
     }
 
@@ -45,6 +55,9 @@ public class PesanMacet extends PesanRambu {
 
     @Override
     public String getRekomendasiTindakan() {
+        if (isModeTerpendek()) {
+            return "Kemacetan parah terjadi pada jalur " + getKodeJalur() + ". Rute terpendek tetap melewati jalur padat/macet; kurangi kecepatan dan ikuti antrean.";
+        }
         return "Kemacetan parah terjadi pada jalur " + getKodeJalur() + "! Pengemudi diwajibkan mengikuti rute pengalihan.";
     }
 }

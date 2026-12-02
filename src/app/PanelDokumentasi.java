@@ -395,6 +395,7 @@ public class PanelDokumentasi extends JPanel {
         sb.append("<li><code>Perempatan.java</code>: Representasi simpul (node) <code>A</code>, <code>B</code>, <code>C</code>, <code>D</code>, <code>E</code>.</li>");
         sb.append("<li><code>Jalur.java</code>: Representasi sisi (edge) berarah dengan <code>waktuNormal</code>, <code>kapasitasMaksimal</code>, dan <code>cekKondisi()</code>.</li>");
         sb.append("<li><code>PetaKota.java</code>: Struktur graf memakai <code>HashMap</code> dan <code>LinkedList</code> serta method CRUD (<code>tambah/perbarui/hapus</code> perempatan &amp; jalur, <code>resetPeta()</code>).</li>");
+        sb.append("<li><code>AnalisisKepadatan.java</code> &amp; <code>DataRuasJalan.java</code>: Utilitas analisis rasio/bobot kepadatan serta penyedia data default jaringan jalan Kota Malang (A–E, 6 jalur).</li>");
         sb.append("<li><code>PesanRambu.java</code> (beserta <code>PesanLancar</code>, <code>PesanRamai</code>, <code>PesanPadat</code>, <code>PesanMacet</code>) &amp; <code>PesanRambuFactory.java</code>: Hirarki pesan papan rambu dinamis berbasis Factory Pattern.</li>");
         sb.append("<li><code>RiwayatPesan.java</code>: Penyimpan catatan kronologis perubahan pesan rambu memakai <code>LinkedList&lt;PesanRambu&gt;</code>.</li></ul>");
         sb.append("<h2>Package algoritma &amp; app</h2><ul>");
@@ -479,8 +480,8 @@ public class PanelDokumentasi extends JPanel {
         sb.append("<p><b>Lokasi Kode:</b> <code>algoritma/PemilihDijkstra.java</code> (<code>cariRute()</code>).</p>");
 
         sb.append("<h2>8. Tipe graf: Directed atau Undirected? Apa jadinya cariRute(D, A)?</h2>");
-        sb.append("<p><b>Directed Graph</b> (berarah), karena <code>tambahJalur()</code> hanya menambah sisi dari <code>kodeAsal</code> ke <code>kodeTujuan</code>. Jika mencari <code>D -&gt; A</code>, <code>biayaTerbaik</code> tetap <code>POSITIVE_INFINITY</code> sehingga melempar <code>DataTidakValidException</code>.</p>");
-        sb.append("<p><b>Lokasi Kode:</b> <code>model/PetaKota.java</code> (<code>tambahJalur()</code>) &amp; <code>algoritma/PemilihDijkstra.java</code>.</p>");
+        sb.append("<p><b>Directed Graph</b> (berarah), karena <code>tambahJalur()</code> hanya menambah sisi dari <code>kodeAsal</code> ke <code>kodeTujuan</code>. Jika mencari <code>D -&gt; A</code>, <code>biayaTerbaik</code> tetap <code>POSITIVE_INFINITY</code> sehingga melempar <code>RuteTidakDitemukanException</code>.</p>");
+        sb.append("<p><b>Lokasi Kode:</b> <code>model/PetaKota.java</code> (<code>tambahJalur()</code>), <code>algoritma/PemilihDijkstra.java</code>, &amp; <code>exception/RuteTidakDitemukanException.java</code>.</p>");
 
         sb.append("<h2>9. Kenapa animasi pakai javax.swing.Timer, bukan while(true) + Thread.sleep()?</h2>");
         sb.append("<p>Loop <code>while(true)</code> akan mengunci <b>EDT (Event Dispatch Thread)</b> sehingga GUI macet (<i>Not Responding</i>). <code>javax.swing.Timer(33, ...)</code> berjalan non-blocking dan aman secara thread di atas EDT.</p>");
